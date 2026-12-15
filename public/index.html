@@ -273,9 +273,9 @@ th{background:#f7f9fc;font-size:12px;color:var(--suave)}
       <div style="overflow:auto"><table><thead><tr><th>Perfil</th><th>Status da conexão</th><th>Unidade</th><th>Detalhe</th><th></th></tr></thead><tbody id="tConexoes"></tbody></table></div>
     </div>
     <div class="bloco">
-      <h3>WhatsApp</h3>
-      <div id="cxWhats" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"></div>
-      <p style="color:var(--suave);font-size:12px;margin:8px 0 0">O número do WhatsApp é configurado nas variáveis do Railway (WHATSAPP_TOKEN e WHATSAPP_PHONE_ID).</p>
+      <h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">WhatsApp<span style="flex:1"></span><button class="btn" id="cxNovoWa">+ Novo WhatsApp</button></h3>
+      <div style="overflow:auto"><table><thead><tr><th>Número</th><th>Status da conexão</th><th>Unidade</th><th>Detalhe</th><th></th></tr></thead><tbody id="tWhats"></tbody></table></div>
+      <p style="color:var(--suave);font-size:12px;margin:8px 0 0">Cada número usa o seu <b>Phone Number ID</b> (WhatsApp Manager → API). Se o número não tiver token próprio, usa o <code>WHATSAPP_TOKEN</code> das variáveis do Railway. Todos os números usam o mesmo webhook <code>/webhooks/whatsapp</code>.</p>
     </div>
   </div></section>
 
@@ -372,7 +372,7 @@ var DEMO=(function(){
   function nid(){return 'd'+(++id);}
   var db={
     config:{unidades:['Lapa','Ilha'],boasVindas:'Olá! 👋 Bem-vindo(a) à ACM. Para começar, escolha a unidade:',escolhaDepartamento:'Ótimo! Agora escolha o setor com o qual deseja falar:',opcaoInvalida:'Não entendi. Responda apenas com o número de uma das opções.',fila:'Obrigado! Você está na fila e logo um atendente vai falar com você.',atendenteAssumiu:'Você agora está falando com {atendente}, do setor {departamento}.',finalizacao:'Seu atendimento foi finalizado. Obrigado pelo contato!',pesquisaAtiva:true,pesquisa:'Como você avalia este atendimento? Responda de 1 (ruim) a 5 (ótimo).',agradecimentoPesquisa:'Obrigado pela avaliação! 💙',distribuicaoAutomatica:true,alertaEsperaMin:30,boasVindasUnidade:'Olá! 👋 Bem-vindo(a) à ACM {unidade}.'},
-    conexoes:[{_id:1,perfil:'@acmrio',pageId:'101000000000001',instagramId:'178400000000001',unidade:'',ativo:true,status:'online',detalhe:'Página: ACM Rio · Instagram: @acmrio',verificadoEm:new Date(),temToken:true},{_id:2,perfil:'@acmriolapa',pageId:'101000000000002',instagramId:'178400000000002',unidade:'Lapa',ativo:true,status:'online',detalhe:'Página: ACM Lapa · Instagram: @acmriolapa',verificadoEm:new Date(),temToken:true},{_id:3,perfil:'@acmrioilha',pageId:'101000000000003',instagramId:'',unidade:'Ilha',ativo:true,status:'offline',detalhe:'Error validating access token: Session has expired.',verificadoEm:new Date(),temToken:true},{_id:4,perfil:'@acmrio.araras',pageId:'',instagramId:'',unidade:'',ativo:true,status:'pendente',detalhe:'',verificadoEm:null,temToken:false}],
+    conexoes:[{canal:'meta',_id:1,perfil:'@acmrio',pageId:'101000000000001',instagramId:'178400000000001',unidade:'',ativo:true,status:'online',detalhe:'Página: ACM Rio · Instagram: @acmrio',verificadoEm:new Date(),temToken:true},{canal:'meta',_id:2,perfil:'@acmriolapa',pageId:'101000000000002',instagramId:'178400000000002',unidade:'Lapa',ativo:true,status:'online',detalhe:'Página: ACM Lapa · Instagram: @acmriolapa',verificadoEm:new Date(),temToken:true},{canal:'meta',_id:3,perfil:'@acmrioilha',pageId:'101000000000003',instagramId:'',unidade:'Ilha',ativo:true,status:'offline',detalhe:'Error validating access token: Session has expired.',verificadoEm:new Date(),temToken:true},{_id:5,perfil:'WhatsApp Lapa',canal:'whatsapp',phoneId:'109000000000001',unidade:'Lapa',ativo:true,status:'online',detalhe:'ACM Lapa · +55 21 3000-0001',verificadoEm:new Date(),temToken:true},{_id:6,perfil:'WhatsApp Ilha',canal:'whatsapp',phoneId:'109000000000002',unidade:'Ilha',ativo:true,status:'offline',detalhe:'(#100) Object with ID does not exist',verificadoEm:new Date(),temToken:false,usaTokenRailway:true},{canal:'meta',_id:4,perfil:'@acmrio.araras',pageId:'',instagramId:'',unidade:'',ativo:true,status:'pendente',detalhe:'',verificadoEm:null,temToken:false}],
     deps:(function(){var l=[],i=0;['Lapa','Ilha'].forEach(function(u){[['secretaria','Secretaria'],['financeiro','Financeiro'],['esportes','Esportes'],['eventos','Eventos']].forEach(function(p){l.push({_id:'dp'+(++i),chave:u.toLowerCase()+'-'+p[0],nome:p[1],unidade:u,ativo:true});});});l.push({_id:'dp9',chave:'ilha-natacao',nome:'Natação',unidade:'Ilha',ativo:true});return l;})(),
     ats:[{_id:'at1',nome:'Ana Lima (você)',email:'ana@acm.org.br',perfil:'admin',departamentos:'lapa-secretaria,lapa-financeiro,lapa-esportes,lapa-eventos,ilha-secretaria,ilha-financeiro,ilha-esportes,ilha-eventos,ilha-natacao',unidades:'Lapa,Ilha',online:true,ativo:true},{_id:'at2',nome:'Carlos Mendes',email:'carlos@acm.org.br',perfil:'atendente',departamentos:'lapa-financeiro,lapa-secretaria',unidades:'Lapa',online:false,ativo:true},{_id:'at3',nome:'Juliana Rocha',email:'juliana@acm.org.br',perfil:'atendente',departamentos:'ilha-esportes,ilha-eventos,ilha-natacao',unidades:'Ilha',online:true,ativo:true},{_id:'at4',nome:'Renata Alves',email:'renata@acm.org.br',perfil:'supervisor',departamentos:'lapa-secretaria,lapa-financeiro,lapa-esportes,lapa-eventos',unidades:'Lapa',online:true,ativo:true}],
     resp:[{_id:'r1',atalho:'ola',texto:'Olá! Em que posso ajudar?',departamento:''},{_id:'r2',atalho:'horario',texto:'Funcionamos de segunda a sexta, das 6h às 22h, e aos sábados das 8h às 14h.',departamento:''},{_id:'r3',atalho:'boleto',texto:'Vou gerar a segunda via do seu boleto e envio aqui em instantes.',departamento:'lapa-financeiro'},{_id:'r4',atalho:'matricula',texto:'Para a matrícula precisamos de documento com foto, CPF e comprovante de residência.',departamento:'lapa-secretaria'}],
@@ -390,7 +390,7 @@ var DEMO=(function(){
   var c8=conv('Beatriz Ramos','whatsapp','5521999990008','fila','Lapa','lapa-secretaria',null,95);c8.filaDesde=new Date(agora-93*60000);msg(c8,'entrada','Beatriz Ramos','Gostaria de saber sobre a colônia de férias',null,95);
   var c9=conv('Marcos Teixeira','instagram','ig_2009','fila','Lapa','lapa-financeiro',null,1600);c9.conexao='@acmriolapa';c9.filaDesde=new Date(agora-1590*60000);msg(c9,'entrada','Marcos Teixeira','Ainda aguardo retorno sobre o reembolso',null,1590);
   msg(c2,'entrada','João Pereira','Quais horários de natação para crianças?',null,12);msg(c2,'saida','Robô','Obrigado! Você está na fila e logo um atendente vai falar com você.',null,11);
-  var c10=conv('Sérgio Lima','whatsapp','5521999990010','em_atendimento','Lapa','lapa-financeiro',db.ats[1],60);
+  var c10=conv('Sérgio Lima','whatsapp','5521999990010','em_atendimento','Lapa','lapa-financeiro',db.ats[1],60);c10.conexao='WhatsApp Lapa';
   msg(c10,'entrada','Sérgio Lima','Bom dia, preciso cancelar o plano',null,60);msg(c10,'saida','Carlos Mendes','Bom dia, Sérgio! Vou verificar.',null,55);msg(c10,'entrada','Sérgio Lima','Conseguiu ver? Estou aguardando.',null,42);
   var c3=conv('Fernanda Alves','instagram','ig_2002','em_atendimento','Ilha','ilha-eventos',db.ats[2],25);c3.conexao='@acmrio';
   msg(c3,'entrada','Fernanda Alves','Vocês alugam o salão para festas?',null,25);msg(c3,'saida','Juliana Rocha','Alugamos sim! Para qual data seria?',null,20);msg(c3,'entrada','Fernanda Alves','15 de janeiro',null,5);
@@ -446,12 +446,12 @@ var DEMO=(function(){
         else if(c.status==='em_atendimento'){var ms=db.msgs.filter(function(m){return m.conversaId===c._id&&m.direcao!=='sistema';});var u=ms[ms.length-1];if(u&&u.direcao==='entrada')desde=u.data;}
         if(desde&&ag-new Date(desde)>lim*60000){var x=Object.assign({},c);x.esperandoDesde=desde;x.esperaMin=Math.round((ag-new Date(desde))/60000);x.motivo=c.status==='fila'?'fila':'sem_resposta';l.push(x);}});
       return {limiteMin:lim,conversas:l.sort(function(a,b){return b.esperaMin-a.esperaMin;})};},
-    conexoes:function(){return {conexoes:db.conexoes,whatsapp:{configurado:true}};},
-    salvarConexao:function(d){var c=db.conexoes.filter(function(x){return x._id===d._id;})[0];if(!c){c={_id:nid(),status:'pendente',detalhe:'',temToken:false};db.conexoes.push(c);}
-      var perfil=String(d.perfil||'').trim().toLowerCase();if(perfil&&perfil[0]!=='@')perfil='@'+perfil;
-      Object.assign(c,{perfil:perfil,unidade:d.unidade,pageId:d.pageId,instagramId:d.instagramId,ativo:d.ativo});if(d.token)c.temToken=true;
-      c.status=c.pageId&&c.temToken?'online':'offline';c.detalhe=c.status==='online'?'Demonstração: conexão simulada':'Falta o ID da Página ou o token.';c.verificadoEm=new Date();return c;},
-    testarConexao:function(d){if(d.canal==='whatsapp')return {status:'online',detalhe:'ACM Rio +55 21 0000-0000 (demonstração)'};var c=db.conexoes.filter(function(x){return x._id===d.id;})[0];c.verificadoEm=new Date();return c;},
+    conexoes:function(){return {conexoes:db.conexoes};},
+    salvarConexao:function(d){var c=db.conexoes.filter(function(x){return x._id===d._id;})[0];if(!c){c={_id:nid(),canal:d.canal,status:'pendente',detalhe:'',temToken:false};db.conexoes.push(c);}
+      var perfil=String(d.perfil||'').trim();if(c.canal!=='whatsapp'){perfil=perfil.toLowerCase();if(perfil&&perfil[0]!=='@')perfil='@'+perfil;}
+      Object.assign(c,{perfil:perfil,unidade:d.unidade,pageId:d.pageId||'',instagramId:d.instagramId||'',phoneId:d.phoneId||'',ativo:d.ativo});if(d.token)c.temToken=true;
+      c.status=(c.canal==='whatsapp'?c.phoneId:c.pageId&&c.temToken)?'online':'offline';c.detalhe=c.status==='online'?'Demonstração: conexão simulada':(c.canal==='whatsapp'?'Falta o Phone Number ID.':'Falta o ID da Página ou o token.');c.verificadoEm=new Date();return c;},
+    testarConexao:function(d){var c=db.conexoes.filter(function(x){return x._id===d.id;})[0];c.verificadoEm=new Date();return c;},
     salvarFoto:function(d){var a=db.ats.filter(function(x){return x._id===(d.atendenteId||db.ats[0]._id);})[0];a.foto=d.foto;return {_id:a._id,foto:d.foto};},
     simular:function(d){receber(d.canal,d.ext,d.nome,d.texto);return true;}
   };
@@ -683,36 +683,42 @@ $('menu').addEventListener('click',function(e){var b=e.target.closest('button');
   if(b.dataset.p==='relatorios')gerarRelatorio();if(b.dataset.p==='automacoes')carregarAutomacoes();if(b.dataset.p==='usuarios')desenharUsuarios();if(b.dataset.p==='conexoes')carregarConexoes();});
 
 // =================== Conexões ===================
-function carregarConexoes(){api('conexoes').then(function(r){E.conexoes=r.conexoes;desenharConexoes();
-  $('cxWhats').innerHTML='<span id="cxWaSt">'+icoStatus(r.whatsapp.configurado,'Configurado','Não configurado')+'</span> <button class="btn" id="cxTestarWa">Testar</button> <span class="cx-detalhe" id="cxWaDet"></span>';
-  $('cxTestarWa').onclick=function(){$('cxWaDet').textContent='Verificando…';api('testarConexao',{canal:'whatsapp'}).then(function(t){$('cxWaSt').innerHTML=icoStatus(t.status==='online');$('cxWaDet').textContent=t.detalhe||'';});};
-}).catch(function(e){aviso(e.message,true);});}
+function carregarConexoes(){api('conexoes').then(function(r){E.conexoes=r.conexoes;desenharConexoes();}).catch(function(e){aviso(e.message,true);});}
+function stConexao(c){var st=!c.ativo?'<span class="st-ico ina">⏸ Desativada</span>':c.status==='pendente'?icoStatus(false,'','Aguardando configuração'):icoStatus(c.status==='online');
+  return st+(c.verificadoEm?'<div class="cx-detalhe">verificado '+dataHora(c.verificadoEm)+'</div>':'');}
+function botoesCx(c){return '<td style="white-space:nowrap"><button class="btn" data-ed="'+c._id+'">Editar</button> <button class="btn" data-te="'+c._id+'">Testar</button> <button class="btn perigo" data-ex="'+c._id+'">Excluir</button></td>';}
 function desenharConexoes(){
-  $('tConexoes').innerHTML=(E.conexoes||[]).map(function(c){
-    var st=!c.ativo?'<span class="st-ico ina">⏸ Desativada</span>':c.status==='pendente'?icoStatus(false,'','Aguardando configuração'):icoStatus(c.status==='online');
+  var todas=E.conexoes||[],meta=todas.filter(function(c){return c.canal!=='whatsapp';}),wa=todas.filter(function(c){return c.canal==='whatsapp';});
+  $('tConexoes').innerHTML=meta.map(function(c){
     var canais=[c.pageId?'<span class="etq facebook">Facebook</span>':'',c.instagramId?'<span class="etq instagram">Instagram</span>':''].join(' ').trim()||'—';
-    return '<tr><td><b>'+esc(c.perfil)+'</b><div style="margin-top:4px">'+canais+'</div></td><td>'+st+(c.verificadoEm?'<div class="cx-detalhe">verificado '+dataHora(c.verificadoEm)+'</div>':'')+'</td><td>'+esc(c.unidade||'Cliente escolhe')+'</td><td class="cx-detalhe">'+esc(c.detalhe||(c.temToken?'':'Sem token'))+'</td>'+
-      '<td style="white-space:nowrap"><button class="btn" data-ed="'+c._id+'">Editar</button> <button class="btn" data-te="'+c._id+'">Testar</button> <button class="btn perigo" data-ex="'+c._id+'">Excluir</button></td></tr>';}).join('')||'<tr><td colspan="5" class="vazio">Nenhum perfil.</td></tr>';
+    return '<tr><td><b>'+esc(c.perfil)+'</b><div style="margin-top:4px">'+canais+'</div></td><td>'+stConexao(c)+'</td><td>'+esc(c.unidade||'Cliente escolhe')+'</td><td class="cx-detalhe">'+esc(c.detalhe||(c.temToken?'':'Sem token'))+'</td>'+botoesCx(c)+'</tr>';}).join('')||'<tr><td colspan="5" class="vazio">Nenhum perfil.</td></tr>';
+  $('tWhats').innerHTML=wa.map(function(c){
+    return '<tr><td><b>'+esc(c.perfil)+'</b><div class="cx-detalhe">ID '+esc(c.phoneId||'—')+(c.usaTokenRailway?' · token das variáveis':'')+'</div></td><td>'+stConexao(c)+'</td><td>'+esc(c.unidade||'Cliente escolhe')+'</td><td class="cx-detalhe">'+esc(c.detalhe||(c.temToken||c.usaTokenRailway?'':'Sem token'))+'</td>'+botoesCx(c)+'</tr>';}).join('')||'<tr><td colspan="5" class="vazio">Nenhum número de WhatsApp. Clique em "+ Novo WhatsApp".</td></tr>';
 }
 function atualizarCx(c){E.conexoes=E.conexoes.filter(function(x){return String(x._id)!==String(c._id);}).concat([c]).sort(function(a,b){return a._id-b._id;});desenharConexoes();}
-$('tConexoes').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
+function cliqueCx(e){var b=e.target.closest('button');if(!b)return;
   var c=(E.conexoes||[]).filter(function(x){return String(x._id)===String(b.dataset.ed||b.dataset.te||b.dataset.ex);})[0];if(!c)return;
   if(b.dataset.ed)formConexao(c);
   if(b.dataset.te){b.disabled=true;b.textContent='Testando…';api('testarConexao',{id:c._id}).then(function(n){atualizarCx(n);aviso(n.status==='online'?c.perfil+' conectado.':c.perfil+': '+(n.detalhe||'offline'),n.status!=='online');}).catch(function(x){aviso(x.message,true);b.disabled=false;b.textContent='Testar';});}
-  if(b.dataset.ex)excluir('Conexoes',c._id,function(){E.conexoes=E.conexoes.filter(function(x){return x!==c;});desenharConexoes();});});
-$('cxNova').onclick=function(){formConexao({ativo:true,unidade:''});};
+  if(b.dataset.ex)excluir('Conexoes',c._id,function(){E.conexoes=E.conexoes.filter(function(x){return x!==c;});desenharConexoes();});}
+$('tConexoes').addEventListener('click',cliqueCx);$('tWhats').addEventListener('click',cliqueCx);
+$('cxNova').onclick=function(){formConexao({ativo:true,unidade:'',canal:'meta'});};
+$('cxNovoWa').onclick=function(){formConexao({ativo:true,unidade:'',canal:'whatsapp'});};
 $('cxTestarTodas').onclick=function(){var b=this;b.disabled=true;Promise.all((E.conexoes||[]).map(function(c){return api('testarConexao',{id:c._id}).then(atualizarCx);})).then(function(){b.disabled=false;aviso('Conexões verificadas.');}).catch(function(x){b.disabled=false;aviso(x.message,true);});};
 function formConexao(c){
-  var us=E.config.unidades||[];
-  modal('<h3>'+(c._id?'Editar':'Novo')+' perfil</h3>'+
-    '<div class="campo"><label>Perfil</label><input id="mPerfilCx" placeholder="@acmrio" value="'+esc(c.perfil||'')+'"></div>'+
-    '<div class="campo"><label>Unidade das mensagens deste perfil</label><select id="mUniCx"><option value="">Cliente escolhe a unidade (perfil geral)</option>'+us.map(function(u){return '<option'+(u===c.unidade?' selected':'')+'>'+esc(u)+'</option>';}).join('')+'</select></div>'+
+  var us=E.config.unidades||[],wa=c.canal==='whatsapp';
+  var uni='<div class="campo"><label>Unidade das mensagens '+(wa?'deste número':'deste perfil')+'</label><select id="mUniCx"><option value="">Cliente escolhe a unidade (atendimento geral)</option>'+us.map(function(u){return '<option'+(u===c.unidade?' selected':'')+'>'+esc(u)+'</option>';}).join('')+'</select></div>';
+  var tok='<div class="campo"><label>'+(c.temToken?'Token (deixe em branco para manter o atual)':wa?'Token de acesso (opcional: sem ele, usa o WHATSAPP_TOKEN do Railway)':'Token da Página (Page Access Token)')+'</label><input id="mToken" type="password" autocomplete="off"></div>';
+  var campos=wa?
+    '<div class="campo"><label>Nome do número</label><input id="mPerfilCx" placeholder="WhatsApp Lapa" value="'+esc(c.perfil||'')+'"></div>'+uni+
+    '<div class="campo"><label>Phone Number ID (WhatsApp Manager → API)</label><input id="mPhone" inputmode="numeric" value="'+esc(c.phoneId||'')+'"></div>'+tok
+   :'<div class="campo"><label>Perfil</label><input id="mPerfilCx" placeholder="@acmrio" value="'+esc(c.perfil||'')+'"></div>'+uni+
     '<div class="campo"><label>ID da Página do Facebook</label><input id="mPage" inputmode="numeric" value="'+esc(c.pageId||'')+'"></div>'+
-    '<div class="campo"><label>ID da conta do Instagram (preenchido sozinho ao testar, se vazio)</label><input id="mIg" inputmode="numeric" value="'+esc(c.instagramId||'')+'"></div>'+
-    '<div class="campo"><label>'+(c.temToken?'Token da Página (deixe em branco para manter o atual)':'Token da Página (Page Access Token)')+'</label><input id="mToken" type="password" autocomplete="off"></div>'+
-    '<label class="check"><input type="checkbox" id="mAtivoCx"'+(c.ativo?' checked':'')+'> Ativo</label>',function(){
-    return api('salvarConexao',{_id:c._id,perfil:$('mPerfilCx').value,unidade:$('mUniCx').value,pageId:$('mPage').value,instagramId:$('mIg').value,token:$('mToken').value,ativo:$('mAtivoCx').checked})
-      .then(function(n){atualizarCx(n);aviso(n.status==='online'?'Perfil salvo e conectado.':'Perfil salvo. '+(n.detalhe||''),n.status!=='online');});});
+    '<div class="campo"><label>ID da conta do Instagram (preenchido sozinho ao testar, se vazio)</label><input id="mIg" inputmode="numeric" value="'+esc(c.instagramId||'')+'"></div>'+tok;
+  modal('<h3>'+(c._id?'Editar':'Novo')+(wa?' WhatsApp':' perfil')+'</h3>'+campos+'<label class="check"><input type="checkbox" id="mAtivoCx"'+(c.ativo?' checked':'')+'> Ativo</label>',function(){
+    var d={_id:c._id,canal:c.canal||'meta',perfil:$('mPerfilCx').value,unidade:$('mUniCx').value,token:$('mToken').value,ativo:$('mAtivoCx').checked};
+    if(wa)d.phoneId=$('mPhone').value;else{d.pageId=$('mPage').value;d.instagramId=$('mIg').value;}
+    return api('salvarConexao',d).then(function(n){atualizarCx(n);aviso(n.status==='online'?'Conexão salva e conectada.':'Conexão salva. '+(n.detalhe||''),n.status!=='online');});});
 }
 
 // =================== Relatórios ===================

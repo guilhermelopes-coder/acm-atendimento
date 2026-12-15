@@ -92,10 +92,10 @@ async function log(conversaId, texto) {
 // Envia ao cliente e registra. Falha no envio é registrada no histórico, sem derrubar o fluxo.
 async function responder(conversa, texto, autor, anexo) {
   const m = await registrarMensagem(conversa._id, 'saida', autor || 'ACM', texto, anexo);
-  // Facebook/Instagram: responde pelo perfil (conexão) que recebeu a mensagem, com o token dele.
-  const cx = conversa.conexaoId ? await um('SELECT id, token FROM conexoes WHERE id = $1', [conversa.conexaoId]) : null;
+  // Responde pela conexão (perfil ou número de WhatsApp) que recebeu a mensagem, com o token dela.
+  const cx = conversa.conexaoId ? await um('SELECT id, token, phone_id AS "phoneId" FROM conexoes WHERE id = $1', [conversa.conexaoId]) : null;
   try {
-    const r = await enviarParaCanal(conversa.canal, conversa.externoId, texto, anexo, cx && cx.token);
+    const r = await enviarParaCanal(conversa.canal, conversa.externoId, texto, anexo, cx);
     if (r && r.pulado) console.warn('[envio]', r.pulado, '- mensagem registrada apenas no painel.');
     else if (cx) await q(`UPDATE conexoes SET status = 'online', detalhe = '', verificado_em = now() WHERE id = $1`, [cx.id]);
   } catch (e) {
@@ -113,15 +113,24 @@ async function obterCliente(canal, externoId, nome) {
              RETURNING id, nome`, [canal, externoId, nome || 'Cliente', canal === 'whatsapp' ? externoId : null]);
 }
 
-async function conversaAberta(clienteId) {
-  return um(`SELECT ${COL_CONVERSA} FROM conversas WHERE cliente_id = $1 AND status = ANY($2)
-             ORDER BY id DESC LIMIT 1`, [clienteId, STATUS_ABERTOS]);
+// Conversa aberta do cliente naquela conexão: o mesmo cliente pode falar com dois números da ACM
+// ao mesmo tempo. Conversas antigas, sem conexão, são adotadas pela conexão que recebeu a mensagem.
+async function conversaAberta(clienteId, conexao) {
+  const cid = conexao ? conexao.id : null;
+  const c = await um(`SELECT ${COL_CONVERSA} FROM conversas WHERE cliente_id = $1 AND status = ANY($2)
+             AND (conexao_id IS NOT DISTINCT FROM $3 OR conexao_id IS NULL)
+             ORDER BY (conexao_id IS NOT DISTINCT FROM $3) DESC, id DESC LIMIT 1`, [clienteId, STATUS_ABERTOS, cid]);
+  if (c && cid && !c.conexaoId) {
+    await q('UPDATE conversas SET conexao_id = $2, conexao = $3 WHERE id = $1', [c._id, cid, conexao.perfil]);
+    c.conexaoId = cid; c.conexao = conexao.perfil;
+  }
+  return c;
 }
 
 async function receberMensagem({ canal, externoId, nome, texto, anexo, conexao }) {
   const cfg = await lerConfig();
   const cliente = await obterCliente(canal, String(externoId), nome);
-  let c = await conversaAberta(cliente.id);
+  let c = await conversaAberta(cliente.id, conexao);
 
   if (!c) {
     // Perfil de uma unidade (ex.: @acmriolapa) já começa naquela unidade; o perfil geral pergunta a unidade.

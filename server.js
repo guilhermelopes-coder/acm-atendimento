@@ -80,11 +80,16 @@ function erroHttp(status, msg) { const e = new Error(msg); e.status = status; re
 const lista = v => (Array.isArray(v) ? v : String(v || '').split(',')).map(s => String(s).trim()).filter(Boolean);
 
 // Nunca devolve o token ao navegador: só se ele existe.
-const COL_CONEXAO = `id AS "_id", perfil, page_id AS "pageId", instagram_id AS "instagramId", unidade, ativo, status, detalhe,
+const COL_CONEXAO = `id AS "_id", perfil, canal, page_id AS "pageId", instagram_id AS "instagramId", phone_id AS "phoneId", unidade, ativo, status, detalhe,
   verificado_em AS "verificadoEm", (token <> '') AS "temToken"`;
+// WhatsApp sem token próprio usa o WHATSAPP_TOKEN das variáveis do Railway.
+const marcarToken = c => c && Object.assign(c, { usaTokenRailway: c.canal === 'whatsapp' && !c.temToken && !!process.env.WHATSAPP_TOKEN });
+const lerConexao = async id => marcarToken(await um(`SELECT ${COL_CONEXAO} FROM conexoes WHERE id = $1`, [id]));
 const GRAPH = 'https://graph.facebook.com/v21.0';
 async function grafo(caminho, token) {
-  const r = await fetch(GRAPH + caminho + (caminho.includes('?') ? '&' : '?') + 'access_token=' + encodeURIComponent(token), { signal: AbortSignal.timeout(10000) });
+  let r;
+  try { r = await fetch(GRAPH + caminho + (caminho.includes('?') ? '&' : '?') + 'access_token=' + encodeURIComponent(token), { signal: AbortSignal.timeout(10000) }); }
+  catch (e) { throw new Error('Não foi possível falar com a Meta (' + e.message + '). Tente de novo em instantes.'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) throw new Error((j.error && j.error.message) || ('HTTP ' + r.status));
   return j;
@@ -94,7 +99,16 @@ async function testarConexao(id) {
   const c = await um('SELECT * FROM conexoes WHERE id = $1', [id]);
   if (!c) throw erroHttp(404, 'Conexão não encontrada.');
   let status = 'offline', detalhe = '';
-  if (!c.token || !c.page_id) detalhe = 'Falta ' + (!c.page_id ? 'o ID da Página' : '') + (!c.page_id && !c.token ? ' e ' : '') + (!c.token ? 'o token' : '') + '.';
+  if (c.canal === 'whatsapp') {
+    const token = c.token || process.env.WHATSAPP_TOKEN;
+    if (!c.phone_id || !token) detalhe = 'Falta ' + [!c.phone_id && 'o Phone Number ID', !token && 'o token'].filter(Boolean).join(' e ') + '.';
+    else {
+      try {
+        const p = await grafo('/' + c.phone_id + '?fields=display_phone_number,verified_name', token);
+        status = 'online'; detalhe = [p.verified_name, p.display_phone_number].filter(Boolean).join(' · ');
+      } catch (e) { detalhe = e.message.slice(0, 300); }
+    }
+  } else if (!c.token || !c.page_id) detalhe = 'Falta ' + (!c.page_id ? 'o ID da Página' : '') + (!c.page_id && !c.token ? ' e ' : '') + (!c.token ? 'o token' : '') + '.';
   else {
     try {
       const p = await grafo('/' + c.page_id + '?fields=name,instagram_business_account{id,username}', c.token);
@@ -106,15 +120,6 @@ async function testarConexao(id) {
   }
   await q('UPDATE conexoes SET status = $2, detalhe = $3, verificado_em = now() WHERE id = $1', [id, status, detalhe]);
 }
-const whatsappConfigurado = () => ({ configurado: !!(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_ID) });
-async function testarWhatsApp() {
-  if (!whatsappConfigurado().configurado) return { status: 'offline', detalhe: 'Defina WHATSAPP_TOKEN e WHATSAPP_PHONE_ID nas variáveis do Railway.' };
-  try {
-    const p = await grafo('/' + process.env.WHATSAPP_PHONE_ID + '?fields=display_phone_number,verified_name', process.env.WHATSAPP_TOKEN);
-    return { status: 'online', detalhe: (p.verified_name || '') + ' ' + (p.display_phone_number || '') };
-  } catch (e) { return { status: 'offline', detalhe: e.message.slice(0, 300) }; }
-}
-
 const ACOES = {
   async iniciar(_d, eu) {
     const [departamentos, config, atendentes, respostas] = await Promise.all([
@@ -210,33 +215,42 @@ const ACOES = {
   // ----- Conexões (perfis da ACM no Facebook/Instagram) -----
   async conexoes(d, eu) {
     exigirAdmin(eu);
-    return { conexoes: await varios(`SELECT ${COL_CONEXAO} FROM conexoes ORDER BY id`), whatsapp: whatsappConfigurado() };
+    return { conexoes: (await varios(`SELECT ${COL_CONEXAO} FROM conexoes ORDER BY id`)).map(marcarToken) };
   },
   async salvarConexao(d, eu) {
     exigirAdmin(eu);
-    let perfil = String(d.perfil || '').trim().toLowerCase();
-    if (perfil && perfil[0] !== '@') perfil = '@' + perfil;
-    if (!/^@[a-z0-9._]{2,40}$/.test(perfil)) throw erroHttp(400, 'Informe o perfil, por exemplo @acmrio.');
+    const atual = d._id ? await um('SELECT canal FROM conexoes WHERE id = $1', [d._id]) : null;
+    if (d._id && !atual) throw erroHttp(404, 'Conexão não encontrada.');
+    const canal = atual ? atual.canal : (d.canal === 'whatsapp' ? 'whatsapp' : 'meta');
+    let perfil = String(d.perfil || '').trim();
+    if (canal === 'whatsapp') {
+      if (perfil.length < 2 || perfil.length > 60) throw erroHttp(400, 'Dê um nome ao número, por exemplo "WhatsApp Lapa".');
+    } else {
+      perfil = perfil.toLowerCase();
+      if (perfil && perfil[0] !== '@') perfil = '@' + perfil;
+      if (!/^@[a-z0-9._]{2,40}$/.test(perfil)) throw erroHttp(400, 'Informe o perfil, por exemplo @acmrio.');
+    }
     const cfg = await core.lerConfig();
     const unidade = cfg.unidades.includes(d.unidade) ? d.unidade : '';
-    const pageId = String(d.pageId || '').replace(/\D/g, ''), igId = String(d.instagramId || '').replace(/\D/g, '');
-    if (await um('SELECT 1 FROM conexoes WHERE perfil = $1 AND id <> $2', [perfil, Number(d._id) || 0])) throw erroHttp(400, 'Este perfil já está cadastrado.');
+    const so = v => String(v || '').replace(/\D/g, '');
+    const pageId = so(d.pageId), igId = so(d.instagramId), phoneId = so(d.phoneId);
+    if (await um('SELECT 1 FROM conexoes WHERE lower(perfil) = lower($1) AND id <> $2', [perfil, Number(d._id) || 0])) throw erroHttp(400, 'Já existe uma conexão com esse nome.');
+    if (canal === 'whatsapp' && phoneId && await um("SELECT 1 FROM conexoes WHERE canal = 'whatsapp' AND phone_id = $1 AND id <> $2", [phoneId, Number(d._id) || 0])) throw erroHttp(400, 'Este número de WhatsApp já está cadastrado.');
     let r;
     if (d._id) {
-      r = await um(`UPDATE conexoes SET perfil=$2, page_id=$3, instagram_id=$4, unidade=$5, ativo=$6 WHERE id=$1 RETURNING id`, [d._id, perfil, pageId, igId, unidade, !!d.ativo]);
-      if (!r) throw erroHttp(404, 'Conexão não encontrada.');
+      r = await um(`UPDATE conexoes SET perfil=$2, page_id=$3, instagram_id=$4, phone_id=$5, unidade=$6, ativo=$7 WHERE id=$1 RETURNING id`, [d._id, perfil, pageId, igId, phoneId, unidade, !!d.ativo]);
+      await q('UPDATE conversas SET conexao = $2 WHERE conexao_id = $1', [d._id, perfil]);
     } else {
-      r = await um(`INSERT INTO conexoes (perfil, page_id, instagram_id, unidade, ativo) VALUES ($1,$2,$3,$4,$5) RETURNING id`, [perfil, pageId, igId, unidade, !!d.ativo]);
+      r = await um(`INSERT INTO conexoes (perfil, canal, page_id, instagram_id, phone_id, unidade, ativo) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`, [perfil, canal, pageId, igId, phoneId, unidade, !!d.ativo]);
     }
     if (d.token) await q(`UPDATE conexoes SET token = $2 WHERE id = $1`, [r.id, String(d.token).trim()]);
-    if (d.token || d.pageId !== undefined) await testarConexao(r.id);
-    return um(`SELECT ${COL_CONEXAO} FROM conexoes WHERE id = $1`, [r.id]);
+    await testarConexao(r.id);
+    return lerConexao(r.id);
   },
   async testarConexao(d, eu) {
     exigirAdmin(eu);
-    if (d.canal === 'whatsapp') return testarWhatsApp();
     await testarConexao(Number(d.id));
-    return um(`SELECT ${COL_CONEXAO} FROM conexoes WHERE id = $1`, [d.id]);
+    return lerConexao(d.id);
   },
 
   async alterarSenha(d, eu) {
@@ -364,6 +378,9 @@ app.post('/webhooks/whatsapp', async (req, res) => {
     for (const entry of req.body.entry || []) {
       for (const change of entry.changes || []) {
         const v = change.value || {};
+        // metadata.phone_number_id diz qual número da ACM recebeu a mensagem.
+        const phoneId = String((v.metadata && v.metadata.phone_number_id) || '');
+        const conexao = phoneId ? await um("SELECT id, perfil, unidade, token FROM conexoes WHERE ativo AND canal = 'whatsapp' AND phone_id = $1", [phoneId]) : null;
         const nomes = {};
         (v.contacts || []).forEach(c => { nomes[c.wa_id] = c.profile && c.profile.name; });
         for (const m of v.messages || []) {
@@ -374,9 +391,9 @@ app.post('/webhooks/whatsapp', async (req, res) => {
           else if (['image', 'audio', 'video', 'document', 'voice', 'sticker'].includes(m.type)) {
             const midia = m[m.type];
             texto = midia.caption || '';
-            anexo = await baixarMidiaWhatsApp(midia.id, midia.filename || (m.type + '-' + m.id));
+            anexo = await baixarMidiaWhatsApp(midia.id, midia.filename || (m.type + '-' + m.id), conexao && conexao.token);
           } else texto = '[' + m.type + ']';
-          await core.receberMensagem({ canal: 'whatsapp', externoId: m.from, nome: nomes[m.from], texto, anexo });
+          await core.receberMensagem({ canal: 'whatsapp', externoId: m.from, nome: nomes[m.from], texto, anexo, conexao });
         }
       }
     }
@@ -390,7 +407,7 @@ app.post('/webhooks/meta', async (req, res) => {
   try {
     for (const entry of req.body.entry || []) {
       // entry.id = ID da Página (Messenger) ou da conta do Instagram: diz qual perfil da ACM recebeu.
-      const conexao = await um(`SELECT id, perfil, unidade FROM conexoes WHERE ativo AND ${canal === 'instagram' ? 'instagram_id' : 'page_id'} = $1`, [String(entry.id || '')]);
+      const conexao = await um(`SELECT id, perfil, unidade FROM conexoes WHERE ativo AND canal = 'meta' AND ${canal === 'instagram' ? 'instagram_id' : 'page_id'} = $1`, [String(entry.id || '')]);
       for (const ev of entry.messaging || []) {
         if (!ev.message || ev.message.is_echo) continue;
         let anexo = null;

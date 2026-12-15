@@ -11,6 +11,7 @@ async function req(metodo, caminho, corpo) {
 }
 const acao = (a, d) => req('POST', '/api/acao/' + a, d || {});
 const wa = (from, nome, texto) => req('POST', '/webhooks/whatsapp', { entry: [{ changes: [{ value: { contacts: [{ wa_id: from, profile: { name: nome } }], messages: [{ from, id: 'm' + Math.random(), type: 'text', text: { body: texto } }] } }] }] });
+const waPara = (phoneId, from, nome, texto) => req('POST', '/webhooks/whatsapp', { entry: [{ changes: [{ value: { metadata: { phone_number_id: phoneId }, contacts: [{ wa_id: from, profile: { name: nome } }], messages: [{ from, id: 'm' + Math.random(), type: 'text', text: { body: texto } }] } }] }] });
 const espera = ms => new Promise(r => setTimeout(r, ms));
 // Com DATABASE_URL o teste "envelhece" conversas para conferir o sininho (sem esperar 30 minutos).
 const banco = process.env.DATABASE_URL ? new (require('pg').Pool)({ connectionString: process.env.DATABASE_URL }) : null;
@@ -103,6 +104,28 @@ const banco = process.env.DATABASE_URL ? new (require('pg').Pool)({ connectionSt
   await espera(400);
   cl = (await acao('conversas')).j.dados.find(x => x.externoId === fbCli);
   ok(cl && cl.conexao === '@acmrio' && cl.status === 'menu_unidade', 'mensagem do @acmrio pergunta a unidade');
+
+  // Vários números de WhatsApp
+  const ph1 = '1090' + Math.floor(Math.random() * 1e9), ph2 = '1091' + Math.floor(Math.random() * 1e9), sfx = Date.now();
+  const w1 = await acao('salvarConexao', { canal: 'whatsapp', perfil: 'WhatsApp Ilha ' + sfx, phoneId: ph1, unidade: 'Ilha', token: 'tk', ativo: true });
+  const w2 = await acao('salvarConexao', { canal: 'whatsapp', perfil: 'WhatsApp Geral ' + sfx, phoneId: ph2, unidade: '', ativo: true });
+  ok(w1.status === 200 && w1.j.dados.canal === 'whatsapp' && w1.j.dados.phoneId === ph1 && !('token' in w1.j.dados), 'cadastrar 1º número de WhatsApp');
+  ok(w2.status === 200 && w2.j.dados.canal === 'whatsapp', 'cadastrar 2º número de WhatsApp');
+  ok((await acao('salvarConexao', { canal: 'whatsapp', perfil: 'Repetido ' + sfx, phoneId: ph1, ativo: true })).status === 400, 'recusa o mesmo número duas vezes');
+  ok((await acao('conexoes')).j.dados.conexoes.filter(c => c.canal === 'whatsapp').length >= 2, 'lista com mais de um WhatsApp');
+  const telM = '55216' + Math.floor(Math.random() * 1e8);
+  await waPara(ph1, telM, 'Rita Dois', 'Oi'); await espera(300);
+  await waPara(ph2, telM, 'Rita Dois', 'Oi'); await espera(400);
+  const deRita = (await acao('conversas')).j.dados.filter(x => x.externoId === telM);
+  const cIlha = deRita.find(x => x.conexaoId === w1.j.dados._id), cGeral = deRita.find(x => x.conexaoId === w2.j.dados._id);
+  ok(cIlha && cIlha.unidade === 'Ilha' && cIlha.status === 'menu_departamento' && cIlha.conexao === 'WhatsApp Ilha ' + sfx, 'número da Ilha já começa na Ilha');
+  ok(cGeral && cGeral.status === 'menu_unidade', 'número geral pergunta a unidade');
+  ok(deRita.length === 2, 'mesmo cliente em dois números = duas conversas separadas');
+  await waPara(ph1, telM, 'Rita Dois', '1'); await espera(400);
+  const cIlha2 = (await acao('mensagens', { conversaId: cIlha._id })).j.dados.conversa;
+  ok(cIlha2.departamento === 'ilha-esportes', 'resposta do cliente vai para a conversa do número certo');
+  await acao('finalizar', { conversaId: cIlha._id }); await acao('finalizar', { conversaId: cGeral._id });
+  await acao('excluir', { colecao: 'Conexoes', id: w1.j.dados._id }); await acao('excluir', { colecao: 'Conexoes', id: w2.j.dados._id });
 
   // Departamento novo só na Ilha
   const dn = await acao('salvarDepartamento', { nome: 'Natação', unidade: 'Ilha', ativo: true });

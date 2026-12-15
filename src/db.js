@@ -122,6 +122,9 @@ CREATE TABLE IF NOT EXISTS conexoes (
 );
 ALTER TABLE conversas ADD COLUMN IF NOT EXISTS conexao_id INT;
 ALTER TABLE conversas ADD COLUMN IF NOT EXISTS conexao TEXT NOT NULL DEFAULT '';
+-- Vários números de WhatsApp: canal 'whatsapp' com o Phone Number ID de cada número.
+ALTER TABLE conexoes ADD COLUMN IF NOT EXISTS canal TEXT NOT NULL DEFAULT 'meta';
+ALTER TABLE conexoes ADD COLUMN IF NOT EXISTS phone_id TEXT NOT NULL DEFAULT '';
 `;
 
 const DEPS_PADRAO = [['secretaria', 'Secretaria'], ['financeiro', 'Financeiro'], ['esportes', 'Esportes'], ['eventos', 'Eventos']];
@@ -184,6 +187,15 @@ async function migrar() {
   const cx = await um('SELECT count(*)::int AS n FROM conexoes');
   if (cx.n === 0) {
     await q(`INSERT INTO conexoes (perfil, unidade) VALUES ('@acmrio',''), ('@acmriolapa','Lapa'), ('@acmrioilha','Ilha'), ('@acmrio.araras','')`);
+  }
+  // O número que já estava nas variáveis do Railway vira a primeira conexão de WhatsApp
+  // (sem token próprio: continua usando WHATSAPP_TOKEN).
+  const phoneEnv = String(process.env.WHATSAPP_PHONE_ID || '').trim();
+  if (phoneEnv && !(await um("SELECT 1 FROM conexoes WHERE canal = 'whatsapp' AND phone_id = $1", [phoneEnv]))) {
+    const nome = (await um("SELECT 1 FROM conexoes WHERE perfil = 'WhatsApp principal'")) ? 'WhatsApp ' + phoneEnv.slice(-4) : 'WhatsApp principal';
+    const cx = await um("INSERT INTO conexoes (perfil, canal, phone_id) VALUES ($1, 'whatsapp', $2) RETURNING id, perfil", [nome, phoneEnv]);
+    await q("UPDATE conversas SET conexao_id = $1, conexao = $2 WHERE canal = 'whatsapp' AND conexao_id IS NULL AND status <> 'finalizada'", [cx.id, cx.perfil]);
+    console.log('Conexão de WhatsApp criada a partir das variáveis:', nome);
   }
   const resp = await um('SELECT count(*)::int AS n FROM respostas');
   if (resp.n === 0) {

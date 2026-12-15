@@ -35,8 +35,8 @@ async function salvarAnexo(nome, mime, buffer) {
   return { url: urlBase() + '/anexos/' + token + '/' + encodeURIComponent(nomeLimpo), tipo, nome: nomeLimpo };
 }
 
-async function baixarMidiaWhatsApp(mediaId, nomeSugerido) {
-  const token = process.env.WHATSAPP_TOKEN;
+async function baixarMidiaWhatsApp(mediaId, nomeSugerido, tokenConexao) {
+  const token = tokenConexao || process.env.WHATSAPP_TOKEN;
   if (!token) return null;
   const meta = await (await fetch(GRAPH + '/' + mediaId, { headers: { Authorization: 'Bearer ' + token } })).json();
   if (!meta.url) return null;
@@ -55,8 +55,9 @@ async function postJson(url, corpo, token) {
   return texto;
 }
 
-async function enviarWhatsApp(destino, texto, anexo) {
-  const token = process.env.WHATSAPP_TOKEN, phoneId = process.env.WHATSAPP_PHONE_ID;
+// Cada número de WhatsApp (conexão) tem o seu Phone Number ID e, se quiser, o seu token.
+async function enviarWhatsApp(destino, texto, anexo, cx) {
+  const token = (cx && cx.token) || process.env.WHATSAPP_TOKEN, phoneId = (cx && cx.phoneId) || process.env.WHATSAPP_PHONE_ID;
   if (!token || !phoneId) return { pulado: 'WhatsApp não configurado' };
   const url = GRAPH + '/' + phoneId + '/messages';
   const base = { messaging_product: 'whatsapp', to: destino };
@@ -85,9 +86,9 @@ async function enviarMeta(destino, texto, anexo, tokenConexao) {
 }
 
 // canal: whatsapp | facebook | instagram
-async function enviarParaCanal(canal, destino, texto, anexo, tokenConexao) {
-  if (canal === 'whatsapp') return enviarWhatsApp(destino, texto, anexo);
-  if (canal === 'facebook' || canal === 'instagram') return enviarMeta(destino, texto, anexo, tokenConexao);
+async function enviarParaCanal(canal, destino, texto, anexo, cx) {
+  if (canal === 'whatsapp') return enviarWhatsApp(destino, texto, anexo, cx);
+  if (canal === 'facebook' || canal === 'instagram') return enviarMeta(destino, texto, anexo, cx && cx.token);
   throw new Error('Canal desconhecido: ' + canal);
 }
 
