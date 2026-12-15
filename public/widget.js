@@ -7,7 +7,7 @@
   if (window.__acmChat) return; window.__acmChat = true;
   var script = document.currentScript || document.querySelector('script[src*="widget.js"]');
   var BASE = script ? new URL(script.src).origin : location.origin;
-  var COR = (script && script.getAttribute('data-cor')) || '#0b3d91';
+  var COR = (script && script.getAttribute('data-cor')) || '#15803d';
   var TITULO = (script && script.getAttribute('data-titulo')) || 'Fale com a ACM';
 
   function guardar(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }

@@ -60,6 +60,19 @@ async function atendenteLogado(req) {
 }
 
 // ---------------- Ações do painel ----------------
+// Unidades que o atendente atende (pelas unidades dos seus departamentos). Admin vê todas (null).
+async function unidadesDe(eu) {
+  if (eu.perfil === 'admin') return null;
+  const r = await varios('SELECT DISTINCT unidade FROM departamentos WHERE chave = ANY($1)', [eu.departamentos]);
+  return r.map(x => x.unidade);
+}
+async function conversaPermitida(eu, id) {
+  const c = await core.conversaPorId(id);
+  if (!c) throw erroHttp(404, 'Conversa não encontrada.');
+  const unis = await unidadesDe(eu);
+  if (unis && c.unidade && !unis.includes(c.unidade)) throw erroHttp(403, 'Esta conversa é de outra unidade.');
+  return c;
+}
 const exigirAdmin = eu => { if (eu.perfil !== 'admin') throw erroHttp(403, 'Apenas administradores podem fazer isso.'); };
 function erroHttp(status, msg) { const e = new Error(msg); e.status = status; return e; }
 const lista = v => (Array.isArray(v) ? v : String(v || '').split(',')).map(s => String(s).trim()).filter(Boolean);
@@ -71,27 +84,30 @@ const ACOES = {
       varios(`SELECT ${core.COL_ATENDENTE} FROM atendentes ORDER BY nome`),
       varios('SELECT id AS "_id", atalho, texto, departamento FROM respostas ORDER BY atalho')
     ]);
-    return { eu, departamentos, config, atendentes, respostas };
+    const minhas = await unidadesDe(eu);
+    return { eu, departamentos, config, atendentes, respostas, minhasUnidades: minhas || config.unidades };
   },
 
-  async conversas(d) {
+  async conversas(d, eu) {
+    // Atendente vê só as conversas das suas unidades (e as que ainda estão escolhendo a unidade).
+    const unis = await unidadesDe(eu);
+    const filtroUni = unis ? 'AND (unidade IS NULL OR unidade = ANY($2))' : '';
     if (d.finalizadas) {
-      return varios(`SELECT ${core.COL_CONVERSA} FROM conversas WHERE status = 'finalizada' ORDER BY atualizada_em DESC LIMIT 200`);
+      return varios(`SELECT ${core.COL_CONVERSA} FROM conversas WHERE status = $1 ${filtroUni} ORDER BY atualizada_em DESC LIMIT 200`, unis ? ['finalizada', unis] : ['finalizada']);
     }
-    return varios(`SELECT ${core.COL_CONVERSA} FROM conversas WHERE status = ANY($1) ORDER BY atualizada_em DESC LIMIT 300`, [core.STATUS_ABERTOS]);
+    return varios(`SELECT ${core.COL_CONVERSA} FROM conversas WHERE status = ANY($1) ${filtroUni} ORDER BY atualizada_em DESC LIMIT 300`, unis ? [core.STATUS_ABERTOS, unis] : [core.STATUS_ABERTOS]);
   },
 
-  async mensagens(d) {
+  async mensagens(d, eu) {
+    await conversaPermitida(eu, d.conversaId);
     await q('UPDATE conversas SET nao_lidas = 0 WHERE id = $1', [d.conversaId]);
     const conversa = await core.conversaPorId(d.conversaId);
-    if (!conversa) throw erroHttp(404, 'Conversa não encontrada.');
     const mensagens = await varios(`SELECT ${core.COL_MENSAGEM} FROM mensagens WHERE conversa_id = $1 ORDER BY id LIMIT 2000`, [d.conversaId]);
     return { conversa, mensagens };
   },
 
   async enviar(d, eu) {
-    let conversa = await core.conversaPorId(d.conversaId);
-    if (!conversa) throw erroHttp(404, 'Conversa não encontrada.');
+    let conversa = await conversaPermitida(eu, d.conversaId);
     if (conversa.status === 'finalizada') throw erroHttp(400, 'Conversa já finalizada.');
     let anexo = null;
     if (d.arquivo && d.arquivo.base64) anexo = await salvarAnexo(d.arquivo.nome, d.arquivo.mime, Buffer.from(d.arquivo.base64, 'base64'));
@@ -101,25 +117,32 @@ const ACOES = {
   },
 
   async assumir(d, eu) {
-    const c = await core.conversaPorId(d.conversaId);
-    if (!c) throw erroHttp(404, 'Conversa não encontrada.');
-    return core.atribuir(c, eu);
+    return core.atribuir(await conversaPermitida(eu, d.conversaId), eu);
   },
 
-  transferir: (d, eu) => core.transferir(d.conversaId, d.departamento, d.atendenteId || null, eu.nome),
-  finalizar: (d, eu) => core.finalizar(d.conversaId, eu.nome),
+  async transferir(d, eu) {
+    await conversaPermitida(eu, d.conversaId);
+    return core.transferir(d.conversaId, d.departamento, d.atendenteId || null, eu.nome);
+  },
+  async finalizar(d, eu) {
+    await conversaPermitida(eu, d.conversaId);
+    return core.finalizar(d.conversaId, eu.nome);
+  },
 
   async disponibilidade(d, eu) {
     await q('UPDATE atendentes SET online = $2 WHERE id = $1', [eu._id, !!d.online]);
     if (d.online) {
       const cfg = await core.lerConfig();
-      const fila = await varios(`SELECT ${core.COL_CONVERSA} FROM conversas WHERE status = 'fila' ORDER BY atualizada_em LIMIT 50`);
+      const fila = await varios(`SELECT ${core.COL_CONVERSA} FROM conversas WHERE status = 'fila' AND departamento = ANY($1) ORDER BY atualizada_em LIMIT 50`, [eu.departamentos]);
       for (const c of fila) await core.distribuir(c, cfg);
     }
     return { ...eu, online: !!d.online };
   },
 
-  relatorio: d => core.relatorio(d || {}),
+  async relatorio(d, eu) {
+    const unis = await unidadesDe(eu);
+    return core.relatorio({ ...(d || {}), unidadesPermitidas: unis || undefined });
+  },
 
   async alterarSenha(d, eu) {
     const a = await um('SELECT senha_hash FROM atendentes WHERE id = $1', [eu._id]);
@@ -138,7 +161,10 @@ const ACOES = {
     if (!d.nome || !/^\S+@\S+\.\S+$/.test(email)) throw erroHttp(400, 'Informe nome e e-mail válido.');
     const perfil = d.perfil === 'admin' ? 'admin' : 'atendente';
     if (d._id && Number(d._id) === eu._id && (perfil !== 'admin' || !d.ativo)) throw erroHttp(400, 'Você não pode remover seu próprio acesso de administrador.');
-    const vals = [d.nome.trim(), email, perfil, lista(d.departamentos), lista(d.unidades), !!d.ativo];
+    // As unidades do atendente vêm dos departamentos marcados (cada departamento pertence a uma unidade).
+    const deps = lista(d.departamentos);
+    const unis = (await varios('SELECT DISTINCT unidade FROM departamentos WHERE chave = ANY($1)', [deps])).map(x => x.unidade);
+    const vals = [d.nome.trim(), email, perfil, deps, unis, !!d.ativo];
     let r;
     if (d._id) {
       r = await um(`UPDATE atendentes SET nome=$2, email=$3, perfil=$4, departamentos=$5, unidades=$6, ativo=$7
@@ -161,7 +187,11 @@ const ACOES = {
     if (d._id) {
       await q('UPDATE departamentos SET nome=$2, ativo=$3 WHERE id=$1', [d._id, d.nome, !!d.ativo]);
     } else {
-      await q('INSERT INTO departamentos (chave, nome, ativo) VALUES ($1,$2,$3)', [d.chave, d.nome, !!d.ativo]);
+      const cfg = await core.lerConfig();
+      if (!cfg.unidades.includes(d.unidade)) throw erroHttp(400, 'Escolha a unidade do departamento.');
+      const chave = db.slug(d.unidade) + '-' + db.slug(d.nome);
+      if (await um('SELECT 1 FROM departamentos WHERE chave = $1', [chave])) throw erroHttp(400, 'Esta unidade já tem um departamento com esse nome.');
+      await q('INSERT INTO departamentos (chave, nome, unidade, ativo) VALUES ($1,$2,$3,$4)', [chave, d.nome, d.unidade, !!d.ativo]);
     }
     return core.listarDepartamentos(false); // lista completa já em ordem alfabética
   },

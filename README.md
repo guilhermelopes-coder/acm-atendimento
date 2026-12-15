@@ -4,7 +4,8 @@ Painel de atendimento multicanal da ACM (unidades **Lapa** e **Ilha**), com **Wh
 Roda em **Node.js + PostgreSQL**, hospedado no **Railway** e com o código no **GitHub**.
 
 ## Funcionalidades
-- Menu automático: o cliente escolhe a **unidade** e depois o **departamento**
+- Menu automático: o cliente escolhe a **unidade** e depois o **departamento daquela unidade**
+- **Lapa e Ilha separadas**: cada unidade tem os seus departamentos (em ordem alfabética, numerados nessa ordem no menu) e os seus atendentes. O atendente só vê e atende as conversas das unidades dos departamentos em que está cadastrado; o administrador vê todas.
 - Fila e distribuição automática para o atendente disponível com menos conversas
 - Respostas rápidas (digite `/`), transferência entre setores, finalização com **pesquisa de satisfação (1 a 5)**
 - Anexos de até 3 MB (PDF, documentos, áudio, imagem e vídeo), guardados no banco

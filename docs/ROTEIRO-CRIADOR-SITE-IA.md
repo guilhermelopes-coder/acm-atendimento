@@ -13,7 +13,7 @@ Este roteiro tem **dois prompts prontos para copiar e colar**:
 
 ```
 Crie um site institucional para a ACM (Associação Cristã de Moços), com duas unidades no Rio de Janeiro: Lapa e Ilha do Governador.
-Tom: acolhedor, comunitário e profissional. Cores principais: azul-marinho (#0b3d91) e branco, com destaques em azul (#1554c0).
+Tom: acolhedor, comunitário e profissional. Cores principais: verde (#14532d e #15803d) e branco, com o logotipo da ACM.
 Idioma: português do Brasil.
 
 Páginas:
@@ -49,17 +49,17 @@ CANAIS (com etiqueta colorida e logo em cada conversa):
 - Chat do Site (azul-claro #38BDF8) — widget.js colável em qualquer site, que envia por POST /api/site/enviar e busca respostas por GET /api/site/mensagens (CORS liberado)
 Tokens em variáveis de ambiente: WHATSAPP_TOKEN, WHATSAPP_PHONE_ID, META_PAGE_TOKEN, WEBHOOK_VERIFY_TOKEN, META_APP_SECRET (validação x-hub-signature-256).
 
-TABELAS: atendentes (nome, email único, senha_hash scrypt, perfil admin|atendente, departamentos text[], unidades text[], online, ativo), departamentos (chave, nome, ordem, ativo), clientes (canal, externo_id, nome, telefone), conversas (cliente, canal, status, unidade, departamento, atendente, datas de início/atualização/fim, nota, não lidas, última mensagem, histórico), mensagens (conversa, direção entrada|saida|sistema, autor, texto, anexo), anexos (token público, nome, mime, bytea até 3 MB), respostas (atalho, texto, departamento), configuracoes (chave, valor jsonb).
+TABELAS: atendentes (nome, email único, senha_hash scrypt, perfil admin|atendente, departamentos text[], unidades text[], online, ativo), departamentos (chave, nome, unidade, ativo) — cada unidade tem os seus próprios departamentos, clientes (canal, externo_id, nome, telefone), conversas (cliente, canal, status, unidade, departamento, atendente, datas de início/atualização/fim, nota, não lidas, última mensagem, histórico), mensagens (conversa, direção entrada|saida|sistema, autor, texto, anexo), anexos (token público, nome, mime, bytea até 3 MB), respostas (atalho, texto, departamento), configuracoes (chave, valor jsonb).
 
 FLUXO AUTOMÁTICO DO CLIENTE:
 1. Primeira mensagem → boas-vindas + menu numerado de UNIDADES (Lapa, Ilha). Status menu_unidade.
-2. Resposta numérica → grava unidade, envia menu numerado de DEPARTAMENTOS ativos. Status menu_departamento.
+2. Resposta numérica → grava unidade, envia menu numerado só com os DEPARTAMENTOS ativos daquela unidade, em ordem alfabética. Status menu_departamento.
 3. Resposta numérica (departamentos listados em ordem alfabética) → status fila, mensagem de fila, distribui para o atendente online e ativo do departamento/unidade com menos conversas em_atendimento.
 4. Atendente assume → status em_atendimento, cliente recebe "Você agora está falando com {atendente}, do setor {departamento}".
 5. Finalizar → mensagem de finalização + pesquisa de 1 a 5 (aguardando_avaliacao). Nota → finalizada. Outro texto → abre nova conversa.
 Opção inválida repete o menu. Toda ação vira linha no histórico e mensagem "sistema".
 
-PAINEL (login por e-mail e senha; menu lateral azul-marinho com logo "ACM"):
+PAINEL (login por e-mail e senha; tema verde #14532d/#15803d com o logotipo da ACM no menu lateral e na tela de login). Atendente só vê conversas das unidades dos seus departamentos; administrador vê todas e filtra por unidade:
 - Atendimento: lista com busca, filtros em botões com logo de cada canal, abas Todos/Minhas/Fila/Finalizadas, não lidas; chat com anexos (PDF, documentos, áudio, imagem, vídeo — até 3 MB), respostas rápidas com "/"; Assumir, Transferir, Finalizar; painel lateral com Canal, Contato, Status, Unidade, Departamento, Responsável, Início/Fim, Avaliação e Histórico. Atualização a cada 5 s. Interruptor "Disponível para atender".
 - Relatórios: filtros de período, departamento, canal e unidade; cartões (total, finalizadas, em aberto, satisfação média, duração média); quebras por canal, departamento, unidade e atendente; exportar CSV.
 - Automações (só admin): mensagens automáticas, unidades, distribuição automática, pesquisa; respostas rápidas.

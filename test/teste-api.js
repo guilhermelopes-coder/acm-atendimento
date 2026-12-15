@@ -21,7 +21,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
   ok((await req('POST', '/api/login', { email: process.env.ADMIN_EMAIL, senha: 'errada' })).status === 401, 'login recusa senha errada');
   ok((await req('POST', '/api/login', { email: process.env.ADMIN_EMAIL, senha: process.env.ADMIN_SENHA })).status === 200, 'login do administrador');
   const ini = await acao('iniciar');
-  ok(ini.status === 200 && ini.j.dados.eu.perfil === 'admin' && ini.j.dados.departamentos.length === 4, 'iniciar painel');
+  ok(ini.status === 200 && ini.j.dados.eu.perfil === 'admin' && ini.j.dados.departamentos.length === 8, 'iniciar painel');
   await acao('disponibilidade', { online: true });
 
   const tel = '55219' + Math.floor(Math.random() * 1e8);
@@ -31,7 +31,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
   await wa(tel, 'Maria Teste', '3'); await espera(500); // 3 = Financeiro (ordem alfabética)
   let lista = (await acao('conversas')).j.dados;
   let c = lista.find(x => x.externoId === tel);
-  ok(c && c.status === 'em_atendimento' && c.unidade === 'Lapa' && c.departamento === 'financeiro', 'menu unidade → departamento → distribuição (' + (c && c.status) + ')');
+  ok(c && c.status === 'em_atendimento' && c.unidade === 'Lapa' && c.departamento === 'lapa-financeiro', 'menu unidade → departamento → distribuição (' + (c && c.status) + ')');
   ok(c && c.atendenteNome === ini.j.dados.eu.nome, 'atribuída ao atendente online');
   let ms = (await acao('mensagens', { conversaId: c._id })).j.dados.mensagens;
   ok(ms.some(m => m.texto.startsWith('Não entendi')), 'opção inválida repete o menu');
@@ -47,9 +47,9 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
   const grande = await acao('enviar', { conversaId: c._id, texto: '', arquivo: { nome: 'g.bin', mime: 'application/octet-stream', base64: Buffer.alloc(3 * 1024 * 1024 + 10).toString('base64') } });
   ok(grande.status >= 400, 'recusa anexo acima de 3 MB');
 
-  ok((await acao('transferir', { conversaId: c._id, departamento: 'esportes' })).status === 200, 'transferir para Esportes');
+  ok((await acao('transferir', { conversaId: c._id, departamento: 'lapa-esportes' })).status === 200, 'transferir para Esportes');
   c = (await acao('mensagens', { conversaId: c._id })).j.dados.conversa;
-  ok(c.departamento === 'esportes' && c.status === 'em_atendimento', 'após transferência redistribuída (' + c.status + ')');
+  ok(c.departamento === 'lapa-esportes' && c.status === 'em_atendimento', 'após transferência redistribuída (' + c.status + ')');
   ok((await acao('finalizar', { conversaId: c._id })).status === 200, 'finalizar');
   await wa(tel, 'Maria Teste', '5'); await espera(400);
   c = (await acao('mensagens', { conversaId: c._id })).j.dados.conversa;
@@ -62,8 +62,8 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
   ok(sm.j.mensagens.length === 2 && sm.j.mensagens[1].texto.includes('Lapa'), 'chat do site recebe o menu');
 
   // Administração
-  const novo = await acao('salvarAtendente', { nome: 'Carlos Teste', email: 'carlos' + Date.now() + '@acm.test', perfil: 'atendente', departamentos: 'financeiro', unidades: 'Lapa', ativo: true, senha: 'senha12345' });
-  ok(novo.status === 200 && novo.j.dados.departamentos[0] === 'financeiro', 'cadastrar atendente');
+  const novo = await acao('salvarAtendente', { nome: 'Carlos Teste', email: 'carlos' + Date.now() + '@acm.test', perfil: 'atendente', departamentos: 'lapa-financeiro', ativo: true, senha: 'senha12345' });
+  ok(novo.status === 200 && novo.j.dados.departamentos[0] === 'lapa-financeiro' && novo.j.dados.unidades[0] === 'Lapa', 'cadastrar atendente');
   ok((await acao('salvarConfig', { pesquisaAtiva: true, unidades: ['Lapa', 'Ilha'] })).status === 200, 'salvar automações');
   const rr = await acao('salvarResposta', { atalho: 'teste', texto: 'Resposta teste', departamento: '' });
   ok(rr.status === 200, 'salvar resposta rápida');
@@ -71,11 +71,31 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
   const rel = await acao('relatorio', { de: '2000-01-01', ate: '2100-01-01' });
   ok(rel.status === 200 && rel.j.dados.total >= 2 && rel.j.dados.notaMedia, 'relatório');
 
-  // Atendente comum não acessa administração
+  // Departamento novo só na Ilha
+  const dn = await acao('salvarDepartamento', { nome: 'Natação', unidade: 'Ilha', ativo: true });
+  ok(dn.status === 200 && dn.j.dados.some(d => d.chave === 'ilha-natacao' && d.unidade === 'Ilha'), 'criar departamento só para a Ilha');
+  ok((await acao('salvarDepartamento', { nome: 'Natação', unidade: 'Ilha', ativo: true })).status === 400, 'recusa departamento repetido na mesma unidade');
+  const tel2 = '55218' + Math.floor(Math.random() * 1e8);
+  await wa(tel2, 'Jorge Ilha', 'Oi'); await espera(300);
+  await wa(tel2, 'Jorge Ilha', '2'); await espera(300);
+  let ilha = (await acao('conversas')).j.dados.find(x => x.externoId === tel2);
+  let msIlha = (await acao('mensagens', { conversaId: ilha._id })).j.dados.mensagens;
+  ok(msIlha.some(m => m.texto.includes('1 - Esportes\n2 - Eventos\n3 - Financeiro\n4 - Natação\n5 - Secretaria')), 'menu da Ilha tem os departamentos da Ilha');
+  await wa(tel2, 'Jorge Ilha', '4'); await espera(400);
+  ilha = (await acao('mensagens', { conversaId: ilha._id })).j.dados.conversa;
+  ok(ilha.departamento === 'ilha-natacao' && ilha.unidade === 'Ilha', 'cliente da Ilha cai no departamento da Ilha');
+
+  // Atendente da Lapa: não vê a Ilha e não acessa administração
   const cookieAdmin = cookie; cookie = '';
   await req('POST', '/api/login', { email: novo.j.dados.email, senha: 'senha12345' });
   ok((await acao('salvarConfig', { fila: 'x' })).status === 403, 'atendente comum bloqueado na administração');
+  const listaLapa = (await acao('conversas')).j.dados;
+  ok(!listaLapa.some(x => x.unidade === 'Ilha'), 'atendente da Lapa não vê conversas da Ilha');
+  ok((await acao('mensagens', { conversaId: ilha._id })).status === 403, 'atendente da Lapa não abre conversa da Ilha');
+  const ini2 = (await acao('iniciar')).j.dados;
+  ok(ini2.minhasUnidades.length === 1 && ini2.minhasUnidades[0] === 'Lapa', 'atendente da Lapa só tem a unidade Lapa');
   cookie = cookieAdmin;
+  await acao('excluir', { colecao: 'Departamentos', id: dn.j.dados.find(d => d.chave === 'ilha-natacao')._id });
   await acao('excluir', { colecao: 'Atendentes', id: novo.j.dados._id });
 
   console.log(falhas ? `\n${falhas} falha(s).` : '\nTodos os testes passaram.');

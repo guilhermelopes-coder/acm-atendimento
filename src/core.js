@@ -48,15 +48,21 @@ async function salvarConfig(obj) {
 const tpl = (txt, v) => String(txt).replace(/\{(\w+)\}/g, (_, k) => (v[k] != null ? v[k] : ''));
 const menu = l => l.map((t, i) => (i + 1) + ' - ' + t).join('\n');
 
-// Departamentos em ordem alfabética (A→Z, ignorando acentos e maiúsculas).
-// "numero" é a posição no menu do cliente (1, 2, 3...), contada só entre os ativos.
+// Cada unidade tem os seus departamentos. A lista vem agrupada por unidade (na ordem das
+// unidades configuradas) e, dentro de cada uma, em ordem alfabética (A→Z, sem considerar acentos).
+// "numero" é a posição no menu do cliente daquela unidade (1, 2, 3...), contada só entre os ativos.
 const ALFABETICA = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
-async function listarDepartamentos(somenteAtivos) {
-  const deps = await varios(`SELECT id AS "_id", chave, nome, ativo FROM departamentos
-                 ${somenteAtivos ? 'WHERE ativo' : ''}`);
-  deps.sort((a, b) => ALFABETICA.compare(a.nome, b.nome));
-  let n = 0;
-  deps.forEach(d => { d.numero = d.ativo ? ++n : null; });
+async function listarDepartamentos(somenteAtivos, unidade) {
+  const cond = [], p = [];
+  if (somenteAtivos) cond.push('ativo');
+  if (unidade) { p.push(unidade); cond.push('unidade = $1'); }
+  const deps = await varios(`SELECT id AS "_id", chave, nome, unidade, ativo FROM departamentos
+                 ${cond.length ? 'WHERE ' + cond.join(' AND ') : ''}`, p);
+  const ordemUni = (await lerConfig()).unidades;
+  const pos = u => { const i = ordemUni.indexOf(u); return i < 0 ? 999 : i; };
+  deps.sort((a, b) => pos(a.unidade) - pos(b.unidade) || ALFABETICA.compare(a.unidade, b.unidade) || ALFABETICA.compare(a.nome, b.nome));
+  const cont = {};
+  deps.forEach(d => { d.numero = d.ativo ? (cont[d.unidade] = (cont[d.unidade] || 0) + 1) : null; });
   return deps;
 }
 
@@ -127,12 +133,12 @@ async function receberMensagem({ canal, externoId, nome, texto, anexo }) {
     const unidade = cfg.unidades[n - 1];
     if (!unidade) return responder(c, cfg.opcaoInvalida + '\n\n' + menu(cfg.unidades), 'Robô');
     await q(`UPDATE conversas SET unidade = $2, status = 'menu_departamento' WHERE id = $1`, [c._id, unidade]);
-    const deps = await listarDepartamentos(true);
+    const deps = await listarDepartamentos(true, unidade);
     return responder(c, cfg.escolhaDepartamento + '\n\n' + menu(deps.map(d => d.nome)), 'Robô');
   }
 
   if (c.status === 'menu_departamento') {
-    const deps = await listarDepartamentos(true);
+    const deps = await listarDepartamentos(true, c.unidade);
     const dep = deps[n - 1];
     if (!dep) return responder(c, cfg.opcaoInvalida + '\n\n' + menu(deps.map(d => d.nome)), 'Robô');
     await q(`UPDATE conversas SET departamento = $2, status = 'fila' WHERE id = $1`, [c._id, dep.chave]);
@@ -162,8 +168,7 @@ async function distribuir(conversa, cfg) {
       (SELECT count(*) FROM conversas c WHERE c.atendente_id = a.id AND c.status = 'em_atendimento') AS carga
     FROM atendentes a
     WHERE ativo AND online AND $1 = ANY(departamentos)
-      AND (cardinality(unidades) = 0 OR $2 = ANY(unidades))
-    ORDER BY carga ASC, random() LIMIT 1`, [conversa.departamento, conversa.unidade || '']);
+    ORDER BY carga ASC, random() LIMIT 1`, [conversa.departamento]);
   if (!a) return null;
   return atribuir(conversa, a, cfg);
 }
@@ -183,8 +188,8 @@ async function transferir(conversaId, departamento, atendenteId, quem) {
   if (!conversa) throw new Error('Conversa não encontrada.');
   const dep = (await listarDepartamentos(false)).find(d => d.chave === departamento);
   if (!dep) throw new Error('Departamento inválido.');
-  await q(`UPDATE conversas SET departamento = $2, status = 'fila', atendente_id = NULL, atendente_nome = NULL WHERE id = $1`, [conversaId, departamento]);
-  await log(conversaId, quem + ' transferiu para ' + dep.nome + '.');
+  await q(`UPDATE conversas SET departamento = $2, unidade = $3, status = 'fila', atendente_id = NULL, atendente_nome = NULL WHERE id = $1`, [conversaId, departamento, dep.unidade]);
+  await log(conversaId, quem + ' transferiu para ' + dep.nome + ' (' + dep.unidade + ').');
   await responder(conversa, 'Estou transferindo você para o setor ' + dep.nome + '. Aguarde um instante.', 'Robô');
   const atual = await conversaPorId(conversaId);
   if (atendenteId) {
@@ -216,6 +221,7 @@ async function relatorio(f) {
   if (f.canal) add('canal = ?', f.canal);
   if (f.unidade) add('unidade = ?', f.unidade);
   if (f.atendenteId) add('atendente_id = ?', f.atendenteId);
+  if (f.unidadesPermitidas) add('unidade = ANY(?)', f.unidadesPermitidas);
   const where = cond.length ? 'WHERE ' + cond.join(' AND ') : '';
   const itens = await varios(`SELECT ${COL_CONVERSA} FROM conversas ${where} ORDER BY iniciada_em DESC LIMIT 2000`, p);
   const notas = itens.filter(i => i.nota);

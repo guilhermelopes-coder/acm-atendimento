@@ -100,22 +100,72 @@ CREATE TABLE IF NOT EXISTS configuracoes (
   chave TEXT PRIMARY KEY,
   valor JSONB NOT NULL
 );
+ALTER TABLE departamentos ADD COLUMN IF NOT EXISTS unidade TEXT NOT NULL DEFAULT '';
 `;
+
+const DEPS_PADRAO = [['secretaria', 'Secretaria'], ['financeiro', 'Financeiro'], ['esportes', 'Esportes'], ['eventos', 'Eventos']];
+const slug = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+async function unidadesConfiguradas() {
+  const r = await um("SELECT valor FROM configuracoes WHERE chave = 'unidades'");
+  return (r && Array.isArray(r.valor) && r.valor.length) ? r.valor : ['Lapa', 'Ilha'];
+}
+
+// Versões antigas tinham departamentos sem unidade. Cada um vira um departamento por unidade
+// (ex.: "financeiro" -> "lapa-financeiro" e "ilha-financeiro"), levando junto atendentes,
+// respostas rápidas e conversas.
+async function separarDepartamentosPorUnidade() {
+  const antigos = await varios("SELECT id, chave, nome, ordem, ativo FROM departamentos WHERE unidade = ''");
+  if (!antigos.length) return;
+  const unidades = await unidadesConfiguradas();
+  const mapa = {}; // chave antiga -> [chaves novas]
+  for (const d of antigos) {
+    mapa[d.chave] = [];
+    for (let i = 0; i < unidades.length; i++) {
+      const nova = slug(unidades[i]) + '-' + d.chave;
+      mapa[d.chave].push(nova);
+      if (i === 0) await q('UPDATE departamentos SET chave = $2, unidade = $3 WHERE id = $1', [d.id, nova, unidades[i]]);
+      else await q('INSERT INTO departamentos (chave, nome, ordem, ativo, unidade) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (chave) DO NOTHING', [nova, d.nome, d.ordem, d.ativo, unidades[i]]);
+    }
+  }
+  for (const a of await varios('SELECT id, departamentos FROM atendentes')) {
+    const novas = [].concat(...a.departamentos.map(k => mapa[k] || [k]));
+    await q('UPDATE atendentes SET departamentos = $2 WHERE id = $1', [a.id, [...new Set(novas)]]);
+  }
+  await q(`UPDATE atendentes a SET unidades = coalesce((SELECT array_agg(DISTINCT d.unidade) FROM departamentos d
+           WHERE d.chave = ANY(a.departamentos)), '{}')`);
+  for (const r of await varios("SELECT id, atalho, texto, departamento FROM respostas WHERE departamento <> ''")) {
+    const novas = mapa[r.departamento]; if (!novas) continue;
+    await q('UPDATE respostas SET departamento = $2 WHERE id = $1', [r.id, novas[0]]);
+    for (const k of novas.slice(1)) await q('INSERT INTO respostas (atalho, texto, departamento) VALUES ($1,$2,$3)', [r.atalho, r.texto, k]);
+  }
+  for (const [antiga] of Object.entries(mapa)) {
+    for (const u of unidades) {
+      await q('UPDATE conversas SET departamento = $3 WHERE departamento = $1 AND unidade = $2', [antiga, u, slug(u) + '-' + antiga]);
+    }
+    await q('UPDATE conversas SET departamento = $2 WHERE departamento = $1', [antiga, mapa[antiga][0]]);
+  }
+  console.log('Departamentos separados por unidade:', unidades.join(', '));
+}
 
 async function migrar() {
   await q(SCHEMA);
   const deps = await um('SELECT count(*)::int AS n FROM departamentos');
   if (deps.n === 0) {
-    await q(`INSERT INTO departamentos (chave, nome, ordem) VALUES
-      ('secretaria','Secretaria',1),('financeiro','Financeiro',2),('esportes','Esportes',3),('eventos','Eventos',4)`);
+    for (const u of await unidadesConfiguradas()) {
+      for (const [chave, nome] of DEPS_PADRAO) {
+        await q('INSERT INTO departamentos (chave, nome, unidade) VALUES ($1,$2,$3)', [slug(u) + '-' + chave, nome, u]);
+      }
+    }
   }
+  await separarDepartamentosPorUnidade();
   const resp = await um('SELECT count(*)::int AS n FROM respostas');
   if (resp.n === 0) {
     await q(`INSERT INTO respostas (atalho, texto, departamento) VALUES
       ('ola','Olá, {cliente}! Em que posso ajudar?',''),
       ('horario','Funcionamos de segunda a sexta, das 6h às 22h, e aos sábados das 8h às 14h.',''),
-      ('boleto','Vou gerar a segunda via do seu boleto e envio aqui em instantes.','financeiro'),
-      ('matricula','Para a matrícula precisamos de documento com foto, CPF e comprovante de residência.','secretaria')`);
+      ('boleto','Vou gerar a segunda via do seu boleto e envio aqui em instantes.',''),
+      ('matricula','Para a matrícula precisamos de documento com foto, CPF e comprovante de residência.','')`);
   }
   // Primeiro administrador (definido pelas variáveis ADMIN_EMAIL e ADMIN_SENHA).
   const admins = await um("SELECT count(*)::int AS n FROM atendentes WHERE perfil='admin'");
@@ -124,7 +174,8 @@ async function migrar() {
     const senha = process.env.ADMIN_SENHA || '';
     if (email && senha) {
       await q(`INSERT INTO atendentes (nome, email, senha_hash, perfil, departamentos, unidades, ativo)
-               VALUES ($1,$2,$3,'admin',ARRAY['secretaria','financeiro','esportes','eventos'],'{}',true)
+               VALUES ($1,$2,$3,'admin',(SELECT coalesce(array_agg(chave), '{}') FROM departamentos),
+                       (SELECT coalesce(array_agg(DISTINCT unidade), '{}') FROM departamentos),true)
                ON CONFLICT (email) DO UPDATE SET perfil='admin', senha_hash=EXCLUDED.senha_hash, ativo=true`,
         [process.env.ADMIN_NOME || 'Administrador', email, hashSenha(senha)]);
       console.log('Administrador inicial criado:', email);
@@ -134,4 +185,4 @@ async function migrar() {
   }
 }
 
-module.exports = { pool, q, um, varios, migrar };
+module.exports = { pool, q, um, varios, migrar, slug };
