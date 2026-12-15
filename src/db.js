@@ -101,6 +101,8 @@ CREATE TABLE IF NOT EXISTS configuracoes (
   valor JSONB NOT NULL
 );
 ALTER TABLE departamentos ADD COLUMN IF NOT EXISTS unidade TEXT NOT NULL DEFAULT '';
+ALTER TABLE conversas ADD COLUMN IF NOT EXISTS fila_desde TIMESTAMPTZ;
+UPDATE conversas SET fila_desde = atualizada_em WHERE status = 'fila' AND fila_desde IS NULL;
 `;
 
 const DEPS_PADRAO = [['secretaria', 'Secretaria'], ['financeiro', 'Financeiro'], ['esportes', 'Esportes'], ['eventos', 'Eventos']];

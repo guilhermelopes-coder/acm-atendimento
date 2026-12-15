@@ -70,6 +70,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
   ok((await acao('excluir', { colecao: 'Respostas', id: rr.j.dados._id })).status === 200, 'excluir resposta rápida');
   const rel = await acao('relatorio', { de: '2000-01-01', ate: '2100-01-01' });
   ok(rel.status === 200 && rel.j.dados.total >= 2 && rel.j.dados.notaMedia, 'relatório');
+  ok(rel.j.dados.aguardando && typeof rel.j.dados.aguardando.maisDe24h === 'number', 'relatório tem o quadro aguardando atendimento');
 
   // Departamento novo só na Ilha
   const dn = await acao('salvarDepartamento', { nome: 'Natação', unidade: 'Ilha', ativo: true });
@@ -95,6 +96,46 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
   const ini2 = (await acao('iniciar')).j.dados;
   ok(ini2.minhasUnidades.length === 1 && ini2.minhasUnidades[0] === 'Lapa', 'atendente da Lapa só tem a unidade Lapa');
   cookie = cookieAdmin;
+
+  // Supervisor: vê os atendimentos da sua unidade, troca o atendente e acessa o relatório
+  await acao('disponibilidade', { online: false });
+  const sup = await acao('salvarAtendente', { nome: 'Renata Sup', email: 'sup' + Date.now() + '@acm.test', perfil: 'supervisor', departamentos: 'lapa-secretaria,lapa-financeiro,lapa-esportes,lapa-eventos', ativo: true, senha: 'senha12345' });
+  ok(sup.status === 200 && sup.j.dados.perfil === 'supervisor', 'cadastrar supervisor');
+  const bia = await acao('salvarAtendente', { nome: 'Bia Teste', email: 'bia' + Date.now() + '@acm.test', perfil: 'atendente', departamentos: 'lapa-financeiro', ativo: true, senha: 'senha12345' });
+  const tel3 = '55217' + Math.floor(Math.random() * 1e8);
+  await wa(tel3, 'Paula Fila', 'Oi'); await espera(300);
+  await wa(tel3, 'Paula Fila', '1'); await espera(300);
+  await wa(tel3, 'Paula Fila', '3'); await espera(400);
+  let cf = (await acao('conversas')).j.dados.find(x => x.externoId === tel3);
+  ok(cf.status === 'fila' && cf.filaDesde, 'conversa na fila guarda o horário de entrada');
+  cookie = '';
+  await req('POST', '/api/login', { email: sup.j.dados.email, senha: 'senha12345' });
+  const listaSup = (await acao('conversas')).j.dados;
+  ok(listaSup.some(x => x._id === cf._id) && !listaSup.some(x => x.unidade === 'Ilha'), 'supervisor vê os atendimentos da Lapa e não os da Ilha');
+  const relSup = await acao('relatorio', { de: '2000-01-01', ate: '2100-01-01' });
+  const ag = relSup.j.dados && relSup.j.dados.aguardando;
+  ok(relSup.status === 200 && ag && ag.conversas.some(x => x._id === cf._id && x.esperaMin >= 0) && ag.total >= 1, 'relatório do supervisor traz o quadro aguardando 24 h');
+  ok(ag && !ag.conversas.some(x => x.unidade === 'Ilha'), 'quadro aguardando respeita a unidade do supervisor');
+  let tr = await acao('transferir', { conversaId: cf._id, departamento: 'lapa-financeiro', atendenteId: novo.j.dados._id });
+  ok(tr.status === 200 && tr.j.dados.atendenteId == novo.j.dados._id && tr.j.dados.status === 'em_atendimento', 'supervisor entrega a conversa da fila para um atendente');
+  tr = await acao('transferir', { conversaId: cf._id, departamento: 'lapa-financeiro', atendenteId: bia.j.dados._id });
+  ok(tr.status === 200 && tr.j.dados.atendenteId == bia.j.dados._id, 'supervisor troca o atendente da conversa');
+  const msTroca = (await acao('mensagens', { conversaId: cf._id })).j.dados;
+  ok(msTroca.conversa.filaDesde == null && JSON.stringify(msTroca).includes('transferiu o atendimento de Carlos Teste para Bia Teste'), 'troca de atendente registrada no histórico');
+  ok((await acao('transferir', { conversaId: cf._id, departamento: 'lapa-financeiro', atendenteId: bia.j.dados._id })).status >= 400, 'recusa trocar para o mesmo atendente');
+  ok((await acao('transferir', { conversaId: cf._id, departamento: 'ilha-natacao', atendenteId: novo.j.dados._id })).status === 403, 'supervisor não escolhe atendente em departamento de outra unidade');
+  ok((await acao('salvarConfig', { fila: 'x' })).status === 403, 'supervisor não acessa as automações');
+  ok((await acao('salvarAtendente', { nome: 'X', email: 'x@x.test', perfil: 'admin' })).status === 403, 'supervisor não cadastra usuários');
+
+  // Atendente comum: sem relatório e sem escolher atendente
+  cookie = '';
+  await req('POST', '/api/login', { email: novo.j.dados.email, senha: 'senha12345' });
+  ok((await acao('relatorio', {})).status === 403, 'atendente comum não acessa o relatório');
+  ok((await acao('transferir', { conversaId: cf._id, departamento: 'lapa-financeiro', atendenteId: novo.j.dados._id })).status === 403, 'atendente comum não escolhe o atendente na transferência');
+  cookie = cookieAdmin;
+  await acao('finalizar', { conversaId: cf._id });
+  await acao('excluir', { colecao: 'Atendentes', id: sup.j.dados._id });
+  await acao('excluir', { colecao: 'Atendentes', id: bia.j.dados._id });
   await acao('excluir', { colecao: 'Departamentos', id: dn.j.dados.find(d => d.chave === 'ilha-natacao')._id });
   await acao('excluir', { colecao: 'Atendentes', id: novo.j.dados._id });
 

@@ -10,7 +10,14 @@ Roda em **Node.js + PostgreSQL**, hospedado no **Railway** e com o código no **
 - Respostas rápidas (digite `/`), transferência entre setores, finalização com **pesquisa de satisfação (1 a 5)**
 - Anexos de até 3 MB (PDF, documentos, áudio, imagem e vídeo), guardados no banco
 - Histórico e log de cada conversa
+- **Três perfis de acesso**:
+  | Perfil | Atendimentos | Transferir | Relatórios | Automações e Usuários |
+  |---|---|---|---|---|
+  | Administrador | todas as unidades | para departamento **e** escolhendo o atendente | sim | sim |
+  | Supervisor(a) | das suas unidades | para departamento **e** escolhendo/trocando o atendente | sim (das suas unidades) | não |
+  | Atendente | das suas unidades | só para departamento (distribuição automática) | não | não |
 - Relatórios com filtros (período, departamento, canal e unidade) e exportação em CSV
+- Quadro **"Aguardando atendimento — últimas 24 horas"** no topo do relatório: quantas conversas estão na fila agora, espera média, maior espera, quantas passaram de 24 h e a lista por ordem de espera (clique para abrir a conversa)
 - Administração: automações, respostas rápidas, atendentes (login e senha) e departamentos
 - **Chat do Site**: widget para colar em qualquer site com uma linha de código
 - **Modo demonstração** com dados fictícios: `https://SEU-ENDERECO/?demo=1`

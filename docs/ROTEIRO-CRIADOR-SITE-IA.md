@@ -49,7 +49,7 @@ CANAIS (com etiqueta colorida e logo em cada conversa):
 - Chat do Site (azul-claro #38BDF8) — widget.js colável em qualquer site, que envia por POST /api/site/enviar e busca respostas por GET /api/site/mensagens (CORS liberado)
 Tokens em variáveis de ambiente: WHATSAPP_TOKEN, WHATSAPP_PHONE_ID, META_PAGE_TOKEN, WEBHOOK_VERIFY_TOKEN, META_APP_SECRET (validação x-hub-signature-256).
 
-TABELAS: atendentes (nome, email único, senha_hash scrypt, perfil admin|atendente, departamentos text[], unidades text[], online, ativo), departamentos (chave, nome, unidade, ativo) — cada unidade tem os seus próprios departamentos, clientes (canal, externo_id, nome, telefone), conversas (cliente, canal, status, unidade, departamento, atendente, datas de início/atualização/fim, nota, não lidas, última mensagem, histórico), mensagens (conversa, direção entrada|saida|sistema, autor, texto, anexo), anexos (token público, nome, mime, bytea até 3 MB), respostas (atalho, texto, departamento), configuracoes (chave, valor jsonb).
+TABELAS: atendentes (nome, email único, senha_hash scrypt, perfil admin|supervisor|atendente, departamentos text[], unidades text[], online, ativo), departamentos (chave, nome, unidade, ativo) — cada unidade tem os seus próprios departamentos, clientes (canal, externo_id, nome, telefone), conversas (cliente, canal, status, unidade, fila_desde (quando entrou na fila), departamento, atendente, datas de início/atualização/fim, nota, não lidas, última mensagem, histórico), mensagens (conversa, direção entrada|saida|sistema, autor, texto, anexo), anexos (token público, nome, mime, bytea até 3 MB), respostas (atalho, texto, departamento), configuracoes (chave, valor jsonb).
 
 FLUXO AUTOMÁTICO DO CLIENTE:
 1. Primeira mensagem → boas-vindas + menu numerado de UNIDADES (Lapa, Ilha). Status menu_unidade.
@@ -61,11 +61,11 @@ Opção inválida repete o menu. Toda ação vira linha no histórico e mensagem
 
 PAINEL (login por e-mail e senha; tema verde #14532d/#15803d com o logotipo da ACM no menu lateral e na tela de login). Atendente só vê conversas das unidades dos seus departamentos; administrador vê todas e filtra por unidade:
 - Atendimento: lista com busca, filtros em botões com logo de cada canal, abas Todos/Minhas/Fila/Finalizadas, não lidas; chat com anexos (PDF, documentos, áudio, imagem, vídeo — até 3 MB), respostas rápidas com "/"; Assumir, Transferir, Finalizar; painel lateral com Canal, Contato, Status, Unidade, Departamento, Responsável, Início/Fim, Avaliação e Histórico. Atualização a cada 5 s. Interruptor "Disponível para atender".
-- Relatórios: filtros de período, departamento, canal e unidade; cartões (total, finalizadas, em aberto, satisfação média, duração média); quebras por canal, departamento, unidade e atendente; exportar CSV.
+- Relatórios (admin e supervisor): no topo, quadro "Aguardando atendimento — últimas 24 horas" (conversas na fila agora: total, espera média, maior espera, quantas passaram de 24 h, tabela por ordem de espera com clique para abrir); filtros de período, departamento, canal e unidade; cartões (total, finalizadas, em aberto, satisfação média, duração média); quebras por canal, departamento, unidade e atendente; exportar CSV.
 - Automações (só admin): mensagens automáticas, unidades, distribuição automática, pesquisa; respostas rápidas.
 - Usuários (só admin): atendentes com senha, perfil, departamentos e unidades; departamentos sempre em ordem alfabética, numerados nessa ordem no menu do cliente.
 
-SEGURANÇA: sessão por cookie HttpOnly assinado com SESSION_SECRET; limite de tentativas de login; primeiro admin criado por ADMIN_EMAIL/ADMIN_SENHA; ações administrativas exigem perfil admin; webhooks respondem 200 e validam hub.verify_token.
+SEGURANÇA: sessão por cookie HttpOnly assinado com SESSION_SECRET; limite de tentativas de login; primeiro admin criado por ADMIN_EMAIL/ADMIN_SENHA; ações administrativas exigem perfil admin; supervisor vê os atendimentos e relatórios das suas unidades e pode transferir escolhendo ou trocando o atendente; atendente transfere só para departamento e não vê relatórios; webhooks respondem 200 e validam hub.verify_token.
 
 MODO DEMONSTRAÇÃO: com ?demo=1, dados fictícios em memória e simulador de cliente.
 Responsivo, sem rolagem horizontal no celular.

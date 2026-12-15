@@ -23,7 +23,7 @@ const PADRAO = {
 const COL_CONVERSA = `id AS "_id", cliente_id AS "clienteId", cliente_nome AS "clienteNome", canal,
   externo_id AS "externoId", status, unidade, departamento, atendente_id AS "atendenteId",
   atendente_nome AS "atendenteNome", iniciada_em AS "iniciadaEm", atualizada_em AS "atualizadaEm",
-  finalizada_em AS "finalizadaEm", nota, nao_lidas AS "naoLidas", ultima_mensagem AS "ultimaMensagem", historico`;
+  finalizada_em AS "finalizadaEm", fila_desde AS "filaDesde", nota, nao_lidas AS "naoLidas", ultima_mensagem AS "ultimaMensagem", historico`;
 const COL_MENSAGEM = `id AS "_id", conversa_id AS "conversaId", direcao, autor, texto,
   anexo_url AS "anexoUrl", anexo_tipo AS "anexoTipo", anexo_nome AS "anexoNome", data`;
 const COL_ATENDENTE = `id AS "_id", nome, email, perfil, departamentos, unidades, online, ativo`;
@@ -141,7 +141,7 @@ async function receberMensagem({ canal, externoId, nome, texto, anexo }) {
     const deps = await listarDepartamentos(true, c.unidade);
     const dep = deps[n - 1];
     if (!dep) return responder(c, cfg.opcaoInvalida + '\n\n' + menu(deps.map(d => d.nome)), 'Robô');
-    await q(`UPDATE conversas SET departamento = $2, status = 'fila' WHERE id = $1`, [c._id, dep.chave]);
+    await q(`UPDATE conversas SET departamento = $2, status = 'fila', fila_desde = now() WHERE id = $1`, [c._id, dep.chave]);
     await log(c._id, 'Cliente escolheu ' + c.unidade + ' / ' + dep.nome + '.');
     await responder(c, cfg.fila, 'Robô');
     if (cfg.distribuicaoAutomatica) await distribuir(await conversaPorId(c._id), cfg);
@@ -175,9 +175,21 @@ async function distribuir(conversa, cfg) {
 
 async function atribuir(conversa, atendente, cfg) {
   cfg = cfg || await lerConfig();
-  await q(`UPDATE conversas SET atendente_id = $2, atendente_nome = $3, status = 'em_atendimento' WHERE id = $1`,
+  await q(`UPDATE conversas SET atendente_id = $2, atendente_nome = $3, status = 'em_atendimento', fila_desde = NULL WHERE id = $1`,
     [conversa._id, atendente._id, atendente.nome]);
   await log(conversa._id, 'Atendimento assumido por ' + atendente.nome + '.');
+  const dep = (await listarDepartamentos(false)).find(d => d.chave === conversa.departamento);
+  await responder(conversa, tpl(cfg.atendenteAssumiu, { atendente: atendente.nome, departamento: dep ? dep.nome : '' }), 'Robô');
+  return conversaPorId(conversa._id);
+}
+
+// Troca o atendente sem mudar de departamento (usado por supervisor e administrador).
+async function trocarAtendente(conversa, atendente, quem) {
+  const cfg = await lerConfig();
+  const anterior = conversa.atendenteNome;
+  await q(`UPDATE conversas SET atendente_id = $2, atendente_nome = $3, status = 'em_atendimento', fila_desde = NULL WHERE id = $1`,
+    [conversa._id, atendente._id, atendente.nome]);
+  await log(conversa._id, quem + ' transferiu o atendimento' + (anterior ? ' de ' + anterior : '') + ' para ' + atendente.nome + '.');
   const dep = (await listarDepartamentos(false)).find(d => d.chave === conversa.departamento);
   await responder(conversa, tpl(cfg.atendenteAssumiu, { atendente: atendente.nome, departamento: dep ? dep.nome : '' }), 'Robô');
   return conversaPorId(conversa._id);
@@ -188,7 +200,16 @@ async function transferir(conversaId, departamento, atendenteId, quem) {
   if (!conversa) throw new Error('Conversa não encontrada.');
   const dep = (await listarDepartamentos(false)).find(d => d.chave === departamento);
   if (!dep) throw new Error('Departamento inválido.');
-  await q(`UPDATE conversas SET departamento = $2, unidade = $3, status = 'fila', atendente_id = NULL, atendente_nome = NULL WHERE id = $1`, [conversaId, departamento, dep.unidade]);
+  if (atendenteId) {
+    const at = await um(`SELECT ${COL_ATENDENTE} FROM atendentes WHERE id = $1 AND ativo`, [atendenteId]);
+    if (!at) throw new Error('Atendente não encontrado ou inativo.');
+    if (!at.departamentos.includes(departamento)) throw new Error(at.nome + ' não atende o departamento ' + dep.nome + '.');
+    if (departamento === conversa.departamento && conversa.status === 'em_atendimento') {
+      if (Number(conversa.atendenteId) === Number(at._id)) throw new Error('A conversa já está com ' + at.nome + '.');
+      return trocarAtendente(conversa, at, quem);
+    }
+  }
+  await q(`UPDATE conversas SET departamento = $2, unidade = $3, status = 'fila', fila_desde = now(), atendente_id = NULL, atendente_nome = NULL WHERE id = $1`, [conversaId, departamento, dep.unidade]);
   await log(conversaId, quem + ' transferiu para ' + dep.nome + ' (' + dep.unidade + ').');
   await responder(conversa, 'Estou transferindo você para o setor ' + dep.nome + '. Aguarde um instante.', 'Robô');
   const atual = await conversaPorId(conversaId);
@@ -234,7 +255,34 @@ async function relatorio(f) {
     notaMedia: notas.length ? +(notas.reduce((a, i) => a + i.nota, 0) / notas.length).toFixed(2) : null,
     duracaoMediaMin: dur.length ? Math.round(dur.reduce((a, b) => a + b, 0) / dur.length) : null,
     porCanal: contar('canal'), porDepartamento: contar('departamento'), porUnidade: contar('unidade'),
-    porAtendente: contar('atendenteNome'), conversas: itens.slice(0, 500)
+    porAtendente: contar('atendenteNome'), conversas: itens.slice(0, 500),
+    aguardando: await aguardando24h(f)
+  };
+}
+
+// Quadro "Aguardando atendimento (24 h)": conversas na fila, sem atendente, que entraram na fila
+// nas últimas 24 horas. As que esperam há mais de 24 horas são contadas à parte, como alerta.
+// Usa os filtros de departamento, canal e unidade, mas não o período (é sempre "agora").
+async function aguardando24h(f) {
+  const cond = ["status = 'fila'"], p = [];
+  const add = (sql, v) => { p.push(v); cond.push(sql.replace('?', '$' + p.length)); };
+  if (f.departamento) add('departamento = ?', f.departamento);
+  if (f.canal) add('canal = ?', f.canal);
+  if (f.unidade) add('unidade = ?', f.unidade);
+  if (f.unidadesPermitidas) add('unidade = ANY(?)', f.unidadesPermitidas);
+  const todas = await varios(`SELECT ${COL_CONVERSA},
+      EXTRACT(EPOCH FROM (now() - coalesce(fila_desde, atualizada_em))) / 60 AS "esperaMin"
+    FROM conversas WHERE ${cond.join(' AND ')} ORDER BY coalesce(fila_desde, atualizada_em)`, p);
+  todas.forEach(c => { c.esperaMin = Math.max(0, Math.round(Number(c.esperaMin))); });
+  const dentro = todas.filter(c => c.esperaMin <= 24 * 60);
+  const contar = campo => dentro.reduce((a, i) => { const k = i[campo] || '—'; a[k] = (a[k] || 0) + 1; return a; }, {});
+  return {
+    total: dentro.length,
+    esperaMediaMin: dentro.length ? Math.round(dentro.reduce((a, c) => a + c.esperaMin, 0) / dentro.length) : null,
+    maiorEsperaMin: dentro.length ? Math.max(...dentro.map(c => c.esperaMin)) : null,
+    maisDe24h: todas.length - dentro.length,
+    porUnidade: contar('unidade'), porDepartamento: contar('departamento'),
+    conversas: dentro.sort((a, b) => b.esperaMin - a.esperaMin).slice(0, 200)
   };
 }
 

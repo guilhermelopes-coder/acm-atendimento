@@ -61,6 +61,8 @@ async function atendenteLogado(req) {
 
 // ---------------- Ações do painel ----------------
 // Unidades que o atendente atende (pelas unidades dos seus departamentos). Admin vê todas (null).
+const PERFIS = ['admin', 'supervisor', 'atendente'];
+const gestor = eu => eu.perfil === 'admin' || eu.perfil === 'supervisor';
 async function unidadesDe(eu) {
   if (eu.perfil === 'admin') return null;
   const r = await varios('SELECT DISTINCT unidade FROM departamentos WHERE chave = ANY($1)', [eu.departamentos]);
@@ -122,6 +124,12 @@ const ACOES = {
 
   async transferir(d, eu) {
     await conversaPermitida(eu, d.conversaId);
+    // Escolher o atendente (inclusive trocar de um atendente para outro) é do supervisor e do administrador.
+    if (d.atendenteId && !gestor(eu)) throw erroHttp(403, 'Apenas supervisores e administradores escolhem o atendente.');
+    if (d.atendenteId && eu.perfil === 'supervisor') {
+      const dep = await um('SELECT unidade FROM departamentos WHERE chave = $1', [d.departamento]);
+      if (!dep || !(await unidadesDe(eu)).includes(dep.unidade)) throw erroHttp(403, 'Este departamento é de outra unidade.');
+    }
     return core.transferir(d.conversaId, d.departamento, d.atendenteId || null, eu.nome);
   },
   async finalizar(d, eu) {
@@ -140,6 +148,7 @@ const ACOES = {
   },
 
   async relatorio(d, eu) {
+    if (!gestor(eu)) throw erroHttp(403, 'Os relatórios são para supervisores e administradores.');
     const unis = await unidadesDe(eu);
     return core.relatorio({ ...(d || {}), unidadesPermitidas: unis || undefined });
   },
@@ -159,7 +168,7 @@ const ACOES = {
     exigirAdmin(eu);
     const email = String(d.email || '').toLowerCase().trim();
     if (!d.nome || !/^\S+@\S+\.\S+$/.test(email)) throw erroHttp(400, 'Informe nome e e-mail válido.');
-    const perfil = d.perfil === 'admin' ? 'admin' : 'atendente';
+    const perfil = PERFIS.includes(d.perfil) ? d.perfil : 'atendente';
     if (d._id && Number(d._id) === eu._id && (perfil !== 'admin' || !d.ativo)) throw erroHttp(400, 'Você não pode remover seu próprio acesso de administrador.');
     // As unidades do atendente vêm dos departamentos marcados (cada departamento pertence a uma unidade).
     const deps = lista(d.departamentos);
