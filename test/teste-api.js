@@ -72,6 +72,38 @@ const banco = process.env.DATABASE_URL ? new (require('pg').Pool)({ connectionSt
   ok(rel.status === 200 && rel.j.dados.total >= 1 && rel.j.dados.notaMedia, 'relatório');
   ok(rel.j.dados.aguardando && typeof rel.j.dados.aguardando.maisDe24h === 'number', 'relatório tem o quadro aguardando atendimento');
 
+  // Foto de perfil
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  ok((await acao('salvarFoto', { foto: png })).status === 200, 'usuário salva a própria foto');
+  ok((await acao('iniciar')).j.dados.eu.foto === png, 'foto volta ao abrir o painel');
+  ok((await acao('salvarFoto', { foto: 'data:text/html;base64,PHNjcmlwdD4=' })).status === 400, 'recusa arquivo que não é imagem');
+  ok((await acao('salvarFoto', { foto: '' })).status === 200, 'remove a foto');
+  const ed = await acao('salvarAtendente', { ...novo.j.dados, nome: 'Carlos Teste', departamentos: 'lapa-financeiro', ativo: true });
+  ok(ed.status === 200 && ed.j.dados._id === novo.j.dados._id, 'editar atendente existente');
+
+  // Conexões: perfis @acmrio, @acmriolapa, @acmrioilha, @acmrio.araras
+  const cxs = (await acao('conexoes')).j.dados;
+  const perfis = cxs.conexoes.map(c => c.perfil);
+  ok(['@acmrio', '@acmriolapa', '@acmrioilha', '@acmrio.araras'].every(p => perfis.includes(p)), 'conexões dos 4 perfis criadas');
+  ok(cxs.conexoes.find(c => c.perfil === '@acmriolapa').unidade === 'Lapa' && cxs.conexoes.find(c => c.perfil === '@acmrio').unidade === '', 'perfil da Lapa ligado à unidade Lapa');
+  const idLapa = cxs.conexoes.find(c => c.perfil === '@acmriolapa')._id, idGeral = cxs.conexoes.find(c => c.perfil === '@acmrio')._id;
+  const igLapa = '1784' + Math.floor(Math.random() * 1e9), pgGeral = '1010' + Math.floor(Math.random() * 1e9);
+  const sc = await acao('salvarConexao', { _id: idLapa, perfil: '@acmriolapa', unidade: 'Lapa', pageId: '1020' + Math.floor(Math.random() * 1e9), instagramId: igLapa, token: 'token-de-teste', ativo: true });
+  ok(sc.status === 200 && sc.j.dados.temToken === true && !('token' in sc.j.dados) && ['online', 'offline'].includes(sc.j.dados.status), 'salvar conexão (token nunca volta ao navegador)');
+  await acao('salvarConexao', { _id: idGeral, perfil: '@acmrio', unidade: '', pageId: pgGeral, instagramId: '', ativo: true });
+  const igCli = 'igcli' + Date.now();
+  await req('POST', '/webhooks/meta', { object: 'instagram', entry: [{ id: igLapa, messaging: [{ sender: { id: igCli }, message: { mid: 'x1', text: 'Oi' } }] }] });
+  await espera(400);
+  let cl = (await acao('conversas')).j.dados.find(x => x.externoId === igCli);
+  ok(cl && cl.conexao === '@acmriolapa' && cl.unidade === 'Lapa' && cl.status === 'menu_departamento', 'mensagem do @acmriolapa já começa na Lapa');
+  const mcl = cl ? (await acao('mensagens', { conversaId: cl._id })).j.dados.mensagens : [];
+  ok(mcl.some(m => m.texto.includes('ACM Lapa') && m.texto.includes('1 - Esportes')), 'robô mostra os departamentos da Lapa');
+  const fbCli = 'fbcli' + Date.now();
+  await req('POST', '/webhooks/meta', { object: 'page', entry: [{ id: pgGeral, messaging: [{ sender: { id: fbCli }, message: { mid: 'x2', text: 'Olá' } }] }] });
+  await espera(400);
+  cl = (await acao('conversas')).j.dados.find(x => x.externoId === fbCli);
+  ok(cl && cl.conexao === '@acmrio' && cl.status === 'menu_unidade', 'mensagem do @acmrio pergunta a unidade');
+
   // Departamento novo só na Ilha
   const dn = await acao('salvarDepartamento', { nome: 'Natação', unidade: 'Ilha', ativo: true });
   ok(dn.status === 200 && dn.j.dados.some(d => d.chave === 'ilha-natacao' && d.unidade === 'Ilha'), 'criar departamento só para a Ilha');
@@ -90,6 +122,8 @@ const banco = process.env.DATABASE_URL ? new (require('pg').Pool)({ connectionSt
   const cookieAdmin = cookie; cookie = '';
   await req('POST', '/api/login', { email: novo.j.dados.email, senha: 'senha12345' });
   ok((await acao('salvarConfig', { fila: 'x' })).status === 403, 'atendente comum bloqueado na administração');
+  ok((await acao('conexoes')).status === 403, 'atendente comum não vê as conexões');
+  ok((await acao('salvarFoto', { foto: png })).status === 200, 'atendente comum troca a própria foto');
   const listaLapa = (await acao('conversas')).j.dados;
   ok(!listaLapa.some(x => x.unidade === 'Ilha'), 'atendente da Lapa não vê conversas da Ilha');
   ok((await acao('mensagens', { conversaId: ilha._id })).status === 403, 'atendente da Lapa não abre conversa da Ilha');

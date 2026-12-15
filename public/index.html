@@ -42,6 +42,18 @@ textarea{resize:vertical}
 .menu button:hover{background:rgba(255,255,255,.08)}
 .menu button.ativo{background:#fff;color:var(--azul);font-weight:600}
 .usuario{padding:14px 16px;border-top:1px solid rgba(255,255,255,.12);font-size:13px}
+.eu-linha{display:flex;align-items:center;gap:10px}
+.eu-linha .foto-perfil{cursor:pointer;border:2px solid rgba(255,255,255,.6)}
+.foto-perfil{border-radius:50%;object-fit:cover;flex-shrink:0;display:inline-grid;place-items:center;color:#fff;font-weight:700;background:#15803d;vertical-align:middle;overflow:hidden}
+img.foto-perfil{display:inline-block}
+.st-ico{display:inline-flex;align-items:center;gap:5px;font-weight:600;white-space:nowrap}
+.st-ico.on{color:#16a34a}.st-ico.off{color:#dc2626}.st-ico.ina{color:var(--suave)}
+.st-ico svg{flex-shrink:0}
+.msg-linha{display:flex;align-items:flex-end;gap:6px;align-self:flex-end;max-width:78%}
+.msg-linha .msg{max-width:100%}
+.etq.perfil{background:#f1f5f9;color:#334155}
+.cx-detalhe{color:var(--suave);font-size:12px;min-width:160px;max-width:320px}
+.troca-foto{display:flex;align-items:center;gap:14px;margin-bottom:12px}
 .usuario label{display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer}
 .usuario input{width:auto}
 .demo-tag{background:var(--alerta);color:#111;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;display:inline-block;margin-top:6px}
@@ -151,11 +163,12 @@ th{background:#f7f9fc;font-size:12px;color:var(--suave)}
       <button data-p="relatorios" class="so-gestao">📊 Relatórios</button>
       <button data-p="automacoes" class="so-admin">⚙️ Automações</button>
       <button data-p="usuarios" class="so-admin">👥 Usuários</button>
+      <button data-p="conexoes" class="so-admin">🔌 Conexões</button>
     </nav>
     <div class="usuario">
-      <div id="euNome">Carregando…</div>
+      <div class="eu-linha"><span id="euFoto"></span><div id="euNome">Carregando…</div></div>
       <label><input type="checkbox" id="euOnline"> Disponível para atender</label>
-      <div class="links-usuario" id="linksUsuario" style="display:none"><a href="#" id="lnkSenha">Alterar senha</a><a href="#" id="lnkSair">Sair</a></div>
+      <div class="links-usuario" id="linksUsuario" style="display:none"><a href="#" id="lnkPerfil">Minha foto</a><a href="#" id="lnkSenha">Alterar senha</a><a href="#" id="lnkSair">Sair</a></div>
       <div id="tagDemo" class="demo-tag" style="display:none">MODO DEMONSTRAÇÃO</div>
     </div>
   </aside>
@@ -228,6 +241,7 @@ th{background:#f7f9fc;font-size:12px;color:var(--suave)}
         <h3>Menu automático</h3>
         <div class="campo"><label>Unidades (uma por linha)</label><textarea id="aUnidades" rows="3"></textarea></div>
         <div class="campo"><label>Boas-vindas (antes da lista de unidades)</label><textarea id="aBoasVindas" rows="2"></textarea></div>
+        <div class="campo"><label>Boas-vindas dos perfis de unidade, ex.: @acmriolapa ({unidade})</label><textarea id="aBoasUni" rows="2"></textarea></div>
         <div class="campo"><label>Pedido de departamento</label><textarea id="aEscolhaDep" rows="2"></textarea></div>
         <div class="campo"><label>Opção inválida</label><textarea id="aInvalida" rows="2"></textarea></div>
         <div class="campo"><label>Mensagem de fila</label><textarea id="aFila" rows="2"></textarea></div>
@@ -251,6 +265,20 @@ th{background:#f7f9fc;font-size:12px;color:var(--suave)}
   </div></section>
 
   <!-- USUÁRIOS -->
+  <section class="pagina" id="p-conexoes"><div class="rolagem">
+    <h2>Conexões</h2>
+    <p style="color:var(--suave);margin-top:-6px">Perfis da ACM no Facebook e Instagram. Cada perfil usa a sua Página do Facebook (com o Instagram profissional vinculado) e o token dela. Mensagens de um perfil de unidade já começam naquela unidade; o perfil geral pergunta a unidade ao cliente.</p>
+    <div class="bloco">
+      <h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Facebook e Instagram<span style="flex:1"></span><button class="btn" id="cxTestarTodas">Verificar todas</button><button class="btn" id="cxNova">+ Novo perfil</button></h3>
+      <div style="overflow:auto"><table><thead><tr><th>Perfil</th><th>Status da conexão</th><th>Unidade</th><th>Detalhe</th><th></th></tr></thead><tbody id="tConexoes"></tbody></table></div>
+    </div>
+    <div class="bloco">
+      <h3>WhatsApp</h3>
+      <div id="cxWhats" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"></div>
+      <p style="color:var(--suave);font-size:12px;margin:8px 0 0">O número do WhatsApp é configurado nas variáveis do Railway (WHATSAPP_TOKEN e WHATSAPP_PHONE_ID).</p>
+    </div>
+  </div></section>
+
   <section class="pagina" id="p-usuarios"><div class="rolagem">
     <h2>Gerenciamento de Usuários</h2>
     <div class="bloco">
@@ -285,6 +313,27 @@ var CANAIS = {
   instagram:{nome:'Instagram',cor:'var(--ig)',svg:'<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#fff" stroke-width="2.4"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="#fff"/></svg>'},
 };
 var PERFIS={admin:'Administrador',supervisor:'Supervisor(a)',atendente:'Atendente'};
+// Status: check verde = online, check vermelho = offline.
+function icoCheck(cor){return '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="'+cor+'"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';}
+function icoStatus(on,rotOn,rotOff){return on?'<span class="st-ico on">'+icoCheck('#16a34a')+(rotOn||'Online')+'</span>':'<span class="st-ico off">'+icoCheck('#dc2626')+(rotOff||'Offline')+'</span>';}
+// Foto de perfil (ou a inicial do nome, se não tiver foto).
+function fotoAt(a,tam,cls){tam=tam||32;a=a||{};var st='width:'+tam+'px;height:'+tam+'px;font-size:'+Math.round(tam*.42)+'px';
+  if(a.foto)return '<img class="foto-perfil'+(cls?' '+cls:'')+'" src="'+esc(a.foto)+'" alt="" style="'+st+'">';
+  return '<span class="foto-perfil'+(cls?' '+cls:'')+'" style="'+st+'">'+esc(((a.nome||'?').trim()[0]||'?').toUpperCase())+'</span>';}
+function atPorNome(n){return E.atendentes.filter(function(a){return a.nome===n;})[0]||(E.eu&&E.eu.nome===n?E.eu:null);}
+function atPorId(id){return E.atendentes.filter(function(a){return String(a._id)===String(id);})[0];}
+// Reduz a foto no navegador para 192x192 (recorte quadrado central) antes de enviar.
+function lerFoto(arquivo){return new Promise(function(ok,erro){
+  if(!/^image\/(jpeg|png|webp|gif)$/.test(arquivo.type))return erro(new Error('Escolha uma imagem JPG, PNG ou WEBP.'));
+  if(arquivo.size>15*1024*1024)return erro(new Error('Imagem acima de 15 MB.'));
+  var img=new Image(),url=URL.createObjectURL(arquivo);
+  img.onload=function(){var t=192,c=document.createElement('canvas');c.width=c.height=t;var m=Math.min(img.width,img.height);
+    c.getContext('2d').drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,t,t);URL.revokeObjectURL(url);ok(c.toDataURL('image/jpeg',0.85));};
+  img.onerror=function(){erro(new Error('Não foi possível ler a imagem.'));};img.src=url;});}
+function campoFoto(a){return '<div class="troca-foto"><span id="mFotoPrev">'+fotoAt(a,72)+'</span><div><label class="btn" style="display:inline-block;cursor:pointer">📷 Escolher foto<input type="file" id="mFoto" accept="image/*" style="display:none"></label> <button type="button" class="btn" id="mFotoRem">Remover</button><div style="color:var(--suave);font-size:12px;margin-top:4px">A foto é recortada em quadrado e reduzida automaticamente.</div></div></div>';}
+function ligarCampoFoto(a,estado){estado.foto=a.foto||'';
+  $('mFoto').onchange=function(){var f=this.files[0];if(!f)return;lerFoto(f).then(function(u){estado.foto=u;estado.mudou=true;$('mFotoPrev').innerHTML=fotoAt({foto:u},72);}).catch(function(e){aviso(e.message,true);});};
+  $('mFotoRem').onclick=function(){estado.foto='';estado.mudou=true;$('mFotoPrev').innerHTML=fotoAt({nome:a.nome},72);};}
 function gestor(){return E.eu&&(E.eu.perfil==='admin'||E.eu.perfil==='supervisor');}
 function minEsp(m){if(m==null)return '—';if(m<60)return m+' min';var h=Math.floor(m/60);return h+'h'+(m%60?String(m%60).padStart(2,'0'):'');}
 var STATUS = {menu_unidade:'Menu: unidade',menu_departamento:'Menu: departamento',fila:'Na fila',em_atendimento:'Em atendimento',aguardando_avaliacao:'Aguardando avaliação',finalizada:'Finalizada'};
@@ -322,7 +371,8 @@ var DEMO=(function(){
   var id=100,agora=Date.now();
   function nid(){return 'd'+(++id);}
   var db={
-    config:{unidades:['Lapa','Ilha'],boasVindas:'Olá! 👋 Bem-vindo(a) à ACM. Para começar, escolha a unidade:',escolhaDepartamento:'Ótimo! Agora escolha o setor com o qual deseja falar:',opcaoInvalida:'Não entendi. Responda apenas com o número de uma das opções.',fila:'Obrigado! Você está na fila e logo um atendente vai falar com você.',atendenteAssumiu:'Você agora está falando com {atendente}, do setor {departamento}.',finalizacao:'Seu atendimento foi finalizado. Obrigado pelo contato!',pesquisaAtiva:true,pesquisa:'Como você avalia este atendimento? Responda de 1 (ruim) a 5 (ótimo).',agradecimentoPesquisa:'Obrigado pela avaliação! 💙',distribuicaoAutomatica:true,alertaEsperaMin:30},
+    config:{unidades:['Lapa','Ilha'],boasVindas:'Olá! 👋 Bem-vindo(a) à ACM. Para começar, escolha a unidade:',escolhaDepartamento:'Ótimo! Agora escolha o setor com o qual deseja falar:',opcaoInvalida:'Não entendi. Responda apenas com o número de uma das opções.',fila:'Obrigado! Você está na fila e logo um atendente vai falar com você.',atendenteAssumiu:'Você agora está falando com {atendente}, do setor {departamento}.',finalizacao:'Seu atendimento foi finalizado. Obrigado pelo contato!',pesquisaAtiva:true,pesquisa:'Como você avalia este atendimento? Responda de 1 (ruim) a 5 (ótimo).',agradecimentoPesquisa:'Obrigado pela avaliação! 💙',distribuicaoAutomatica:true,alertaEsperaMin:30,boasVindasUnidade:'Olá! 👋 Bem-vindo(a) à ACM {unidade}.'},
+    conexoes:[{_id:1,perfil:'@acmrio',pageId:'101000000000001',instagramId:'178400000000001',unidade:'',ativo:true,status:'online',detalhe:'Página: ACM Rio · Instagram: @acmrio',verificadoEm:new Date(),temToken:true},{_id:2,perfil:'@acmriolapa',pageId:'101000000000002',instagramId:'178400000000002',unidade:'Lapa',ativo:true,status:'online',detalhe:'Página: ACM Lapa · Instagram: @acmriolapa',verificadoEm:new Date(),temToken:true},{_id:3,perfil:'@acmrioilha',pageId:'101000000000003',instagramId:'',unidade:'Ilha',ativo:true,status:'offline',detalhe:'Error validating access token: Session has expired.',verificadoEm:new Date(),temToken:true},{_id:4,perfil:'@acmrio.araras',pageId:'',instagramId:'',unidade:'',ativo:true,status:'pendente',detalhe:'',verificadoEm:null,temToken:false}],
     deps:(function(){var l=[],i=0;['Lapa','Ilha'].forEach(function(u){[['secretaria','Secretaria'],['financeiro','Financeiro'],['esportes','Esportes'],['eventos','Eventos']].forEach(function(p){l.push({_id:'dp'+(++i),chave:u.toLowerCase()+'-'+p[0],nome:p[1],unidade:u,ativo:true});});});l.push({_id:'dp9',chave:'ilha-natacao',nome:'Natação',unidade:'Ilha',ativo:true});return l;})(),
     ats:[{_id:'at1',nome:'Ana Lima (você)',email:'ana@acm.org.br',perfil:'admin',departamentos:'lapa-secretaria,lapa-financeiro,lapa-esportes,lapa-eventos,ilha-secretaria,ilha-financeiro,ilha-esportes,ilha-eventos,ilha-natacao',unidades:'Lapa,Ilha',online:true,ativo:true},{_id:'at2',nome:'Carlos Mendes',email:'carlos@acm.org.br',perfil:'atendente',departamentos:'lapa-financeiro,lapa-secretaria',unidades:'Lapa',online:false,ativo:true},{_id:'at3',nome:'Juliana Rocha',email:'juliana@acm.org.br',perfil:'atendente',departamentos:'ilha-esportes,ilha-eventos,ilha-natacao',unidades:'Ilha',online:true,ativo:true},{_id:'at4',nome:'Renata Alves',email:'renata@acm.org.br',perfil:'supervisor',departamentos:'lapa-secretaria,lapa-financeiro,lapa-esportes,lapa-eventos',unidades:'Lapa',online:true,ativo:true}],
     resp:[{_id:'r1',atalho:'ola',texto:'Olá! Em que posso ajudar?',departamento:''},{_id:'r2',atalho:'horario',texto:'Funcionamos de segunda a sexta, das 6h às 22h, e aos sábados das 8h às 14h.',departamento:''},{_id:'r3',atalho:'boleto',texto:'Vou gerar a segunda via do seu boleto e envio aqui em instantes.',departamento:'lapa-financeiro'},{_id:'r4',atalho:'matricula',texto:'Para a matrícula precisamos de documento com foto, CPF e comprovante de residência.',departamento:'lapa-secretaria'}],
@@ -336,13 +386,13 @@ var DEMO=(function(){
   msg(c1,'entrada','Maria Souza','Oi, boa tarde',null,40);msg(c1,'saida','Robô','Escolha a unidade:\n1 - Lapa\n2 - Ilha',null,40);msg(c1,'entrada','Maria Souza','1',null,39);msg(c1,'entrada','Maria Souza','2',null,38);
   log(c1,'Cliente escolheu Lapa / Financeiro.');c1.historico='Cliente escolheu Lapa / Financeiro.\nAtendimento assumido por Ana Lima (você).';
   msg(c1,'saida','Ana Lima (você)','Olá Maria! Como posso ajudar?',null,30);msg(c1,'entrada','Maria Souza','Preciso da segunda via do boleto de dezembro',null,3);msg(c1,'entrada','Maria Souza','',{url:'data:application/pdf;base64,JVBERi0xLjQK',tipo:'pdf',nome:'boleto-novembro.pdf'},2);
-  var c2=conv('João Pereira','facebook','fb_1001','fila','Ilha','ilha-esportes',null,12);c2.filaDesde=new Date(agora-11*60000);
+  var c2=conv('João Pereira','facebook','fb_1001','fila','Ilha','ilha-esportes',null,12);c2.conexao='@acmrioilha';c2.filaDesde=new Date(agora-11*60000);
   var c8=conv('Beatriz Ramos','whatsapp','5521999990008','fila','Lapa','lapa-secretaria',null,95);c8.filaDesde=new Date(agora-93*60000);msg(c8,'entrada','Beatriz Ramos','Gostaria de saber sobre a colônia de férias',null,95);
-  var c9=conv('Marcos Teixeira','instagram','ig_2009','fila','Lapa','lapa-financeiro',null,1600);c9.filaDesde=new Date(agora-1590*60000);msg(c9,'entrada','Marcos Teixeira','Ainda aguardo retorno sobre o reembolso',null,1590);
+  var c9=conv('Marcos Teixeira','instagram','ig_2009','fila','Lapa','lapa-financeiro',null,1600);c9.conexao='@acmriolapa';c9.filaDesde=new Date(agora-1590*60000);msg(c9,'entrada','Marcos Teixeira','Ainda aguardo retorno sobre o reembolso',null,1590);
   msg(c2,'entrada','João Pereira','Quais horários de natação para crianças?',null,12);msg(c2,'saida','Robô','Obrigado! Você está na fila e logo um atendente vai falar com você.',null,11);
   var c10=conv('Sérgio Lima','whatsapp','5521999990010','em_atendimento','Lapa','lapa-financeiro',db.ats[1],60);
   msg(c10,'entrada','Sérgio Lima','Bom dia, preciso cancelar o plano',null,60);msg(c10,'saida','Carlos Mendes','Bom dia, Sérgio! Vou verificar.',null,55);msg(c10,'entrada','Sérgio Lima','Conseguiu ver? Estou aguardando.',null,42);
-  var c3=conv('Fernanda Alves','instagram','ig_2002','em_atendimento','Ilha','ilha-eventos',db.ats[2],25);
+  var c3=conv('Fernanda Alves','instagram','ig_2002','em_atendimento','Ilha','ilha-eventos',db.ats[2],25);c3.conexao='@acmrio';
   msg(c3,'entrada','Fernanda Alves','Vocês alugam o salão para festas?',null,25);msg(c3,'saida','Juliana Rocha','Alugamos sim! Para qual data seria?',null,20);msg(c3,'entrada','Fernanda Alves','15 de janeiro',null,5);
   var c4=conv('Visitante WhatsApp','whatsapp','5521999990004','menu_departamento','Lapa','',null,2);
   msg(c4,'entrada','Visitante WhatsApp','Olá',null,2);msg(c4,'saida','Robô','Ótimo! Agora escolha o setor:\n1 - Esportes\n2 - Eventos\n3 - Financeiro\n4 - Secretaria',null,2);
@@ -396,6 +446,13 @@ var DEMO=(function(){
         else if(c.status==='em_atendimento'){var ms=db.msgs.filter(function(m){return m.conversaId===c._id&&m.direcao!=='sistema';});var u=ms[ms.length-1];if(u&&u.direcao==='entrada')desde=u.data;}
         if(desde&&ag-new Date(desde)>lim*60000){var x=Object.assign({},c);x.esperandoDesde=desde;x.esperaMin=Math.round((ag-new Date(desde))/60000);x.motivo=c.status==='fila'?'fila':'sem_resposta';l.push(x);}});
       return {limiteMin:lim,conversas:l.sort(function(a,b){return b.esperaMin-a.esperaMin;})};},
+    conexoes:function(){return {conexoes:db.conexoes,whatsapp:{configurado:true}};},
+    salvarConexao:function(d){var c=db.conexoes.filter(function(x){return x._id===d._id;})[0];if(!c){c={_id:nid(),status:'pendente',detalhe:'',temToken:false};db.conexoes.push(c);}
+      var perfil=String(d.perfil||'').trim().toLowerCase();if(perfil&&perfil[0]!=='@')perfil='@'+perfil;
+      Object.assign(c,{perfil:perfil,unidade:d.unidade,pageId:d.pageId,instagramId:d.instagramId,ativo:d.ativo});if(d.token)c.temToken=true;
+      c.status=c.pageId&&c.temToken?'online':'offline';c.detalhe=c.status==='online'?'Demonstração: conexão simulada':'Falta o ID da Página ou o token.';c.verificadoEm=new Date();return c;},
+    testarConexao:function(d){if(d.canal==='whatsapp')return {status:'online',detalhe:'ACM Rio +55 21 0000-0000 (demonstração)'};var c=db.conexoes.filter(function(x){return x._id===d.id;})[0];c.verificadoEm=new Date();return c;},
+    salvarFoto:function(d){var a=db.ats.filter(function(x){return x._id===(d.atendenteId||db.ats[0]._id);})[0];a.foto=d.foto;return {_id:a._id,foto:d.foto};},
     simular:function(d){receber(d.canal,d.ext,d.nome,d.texto);return true;}
   };
   return {chamar:function(a,d){return new Promise(function(ok,erro){setTimeout(function(){try{ok(JSON.parse(JSON.stringify(acoes[a](d))));}catch(e){erro(e);}},120);});}};
@@ -410,7 +467,7 @@ function iniciar(){
   api('iniciar').then(function(d){
     $('telaLogin').style.display='none';
     E.eu=d.eu;E.config=d.config;E.minhasUnidades=d.minhasUnidades||d.config.unidades;E.deps=ordenarDeps(d.departamentos);E.atendentes=d.atendentes;E.respostas=d.respostas;
-    $('euNome').innerHTML='<b>'+esc(E.eu.nome)+'</b><br><small>'+(PERFIS[E.eu.perfil]||'Atendente')+'</small>';
+    $('euNome').innerHTML='<b>'+esc(E.eu.nome)+'</b><br><small>'+(PERFIS[E.eu.perfil]||'Atendente')+'</small>';desenharEuFoto();
     $('euOnline').checked=!!E.eu.online;
     document.querySelectorAll('.so-admin').forEach(function(b){b.style.display=E.eu.perfil==='admin'?'':'none';});
     document.querySelectorAll('.so-gestao').forEach(function(b){b.style.display=gestor()?'':'none';});
@@ -431,6 +488,12 @@ $('lnkSair').onclick=function(e){e.preventDefault();fetch('/api/logout',{method:
 $('lnkSenha').onclick=function(e){e.preventDefault();
   modal('<h3>Alterar senha</h3><div class="campo"><label>Senha atual</label><input id="mAtual" type="password"></div><div class="campo"><label>Nova senha (mínimo 8 caracteres)</label><input id="mNova" type="password"></div>',function(){
     return api('alterarSenha',{atual:$('mAtual').value,nova:$('mNova').value}).then(function(){aviso('Senha alterada.');});},'Alterar');};
+function desenharEuFoto(){$('euFoto').innerHTML=fotoAt(E.eu,40);var f=$('euFoto').firstChild;f.title='Trocar minha foto';f.onclick=function(){$('lnkPerfil').click();};}
+$('lnkPerfil').onclick=function(e){e.preventDefault();var est={};
+  modal('<h3>Minha foto de perfil</h3>'+campoFoto(E.eu)+'<p style="color:var(--suave);font-size:12px;margin:0">Aparece no menu, na lista de usuários e nas suas mensagens no painel (o cliente não vê).</p>',function(){
+    if(!est.mudou)return;
+    return api('salvarFoto',{foto:est.foto}).then(function(){E.eu.foto=est.foto;var a=atPorId(E.eu._id);if(a)a.foto=est.foto;desenharEuFoto();if(E.sel)abrir(E.sel,true);aviso('Foto atualizada.');});});
+  ligarCampoFoto(E.eu,est);};
 function ciclo(){if(!E.eu||$('telaLogin').style.display==='flex')return;atualizarConversas();if(E.sel)abrir(E.sel,true);
   E.voltas=(E.voltas||0)+1;if(E.voltas%3===0)atualizarAlertas();}
 
@@ -506,9 +569,9 @@ function desenharLista(){
   });
   if(!l.length){$('listaConversas').innerHTML='<div class="vazio">Nenhuma conversa.</div>';return;}
   $('listaConversas').innerHTML=l.map(function(c){var k=CANAIS[c.canal]||{};
-    return '<div class="conv'+(c._id===E.sel?' sel':'')+'" data-id="'+c._id+'"><div class="avatar" style="background:#64748b">'+esc((c.clienteNome||'?')[0].toUpperCase())+'<span class="ic" style="background:'+k.cor+'">'+(k.svg||'')+'</span></div>'+
+    return '<div class="conv'+(String(c._id)===String(E.sel)?' sel':'')+'" data-id="'+c._id+'"><div class="avatar" style="background:#64748b">'+esc((c.clienteNome||'?')[0].toUpperCase())+'<span class="ic" style="background:'+k.cor+'">'+(k.svg||'')+'</span></div>'+
     '<div class="conv-info"><div class="conv-l1"><b>'+esc(c.clienteNome)+'</b><small>'+hora(c.atualizadaEm)+'</small></div><div class="conv-msg">'+esc(c.ultimaMensagem||'')+'</div>'+
-    etqCanal(c.canal)+'<span class="etq st">'+esc(STATUS[c.status]||c.status)+'</span>'+(c.departamento?'<span class="etq st">'+esc(nomeDep(c.departamento))+'</span>':'')+(c.naoLidas?' <span class="badge">'+c.naoLidas+'</span>':'')+'</div></div>';}).join('');
+    etqCanal(c.canal)+(c.conexao?'<span class="etq perfil">'+esc(c.conexao)+'</span>':'')+'<span class="etq st">'+esc(STATUS[c.status]||c.status)+'</span>'+(c.departamento?'<span class="etq st">'+esc(nomeDep(c.departamento))+'</span>':'')+(c.naoLidas?' <span class="badge">'+c.naoLidas+'</span>':'')+'</div></div>';}).join('');
 }
 $('listaConversas').addEventListener('click',function(e){var d=e.target.closest('.conv');if(d)abrir(d.dataset.id);});
 
@@ -536,14 +599,17 @@ function desenharMsg(m){
     else if(m.anexoTipo==='video')an='<video src="'+u+'" controls></video>';
     else if(m.anexoTipo==='audio')an='<audio src="'+u+'" controls></audio>';
     an+='<a href="'+u+'" target="_blank" rel="noopener" download="'+esc(m.anexoNome)+'">📎 '+esc(m.anexoNome||'anexo')+'</a>'+(m.texto?'\n':'');}
-  return '<div class="msg '+m.direcao+'">'+an+esc(m.texto)+'<small>'+(m.direcao!=='sistema'?esc(m.autor)+' · ':'')+hora(m.data)+'</small></div>';
+  var html='<div class="msg '+m.direcao+'">'+an+esc(m.texto)+'<small>'+(m.direcao!=='sistema'?esc(m.autor)+' · ':'')+hora(m.data)+'</small></div>';
+  var at=m.direcao==='saida'&&atPorNome(m.autor);
+  return at?'<div class="msg-linha">'+html+fotoAt(at,26)+'</div>':html;
 }
 function desenharInfo(c){
   var k=CANAIS[c.canal]||{};
   $('info').innerHTML='<h3>'+esc(c.clienteNome)+'</h3><dl>'+
-   '<dt>Canal</dt><dd>'+etqCanal(c.canal)+'</dd><dt>Contato</dt><dd>'+esc(c.externoId)+'</dd>'+
+   '<dt>Canal</dt><dd>'+etqCanal(c.canal)+(c.conexao?' <span class="etq perfil">'+esc(c.conexao)+'</span>':'')+'</dd><dt>Contato</dt><dd>'+esc(c.externoId)+'</dd>'+
    '<dt>Status</dt><dd>'+esc(STATUS[c.status])+'</dd><dt>Unidade</dt><dd>'+esc(c.unidade||'—')+'</dd>'+
-   '<dt>Departamento</dt><dd>'+esc(nomeDep(c.departamento))+'</dd><dt>Responsável</dt><dd>'+esc(c.atendenteNome||'—')+'</dd>'+
+   '<dt>Departamento</dt><dd>'+esc(nomeDep(c.departamento))+'</dd>'+
+   '<dt>Responsável</dt><dd>'+(c.atendenteNome?fotoAt(atPorId(c.atendenteId)||{nome:c.atendenteNome},24)+' '+esc(c.atendenteNome):'—')+'</dd>'+
    '<dt>Início</dt><dd>'+dataHora(c.iniciadaEm)+'</dd>'+(c.finalizadaEm?'<dt>Finalização</dt><dd>'+dataHora(c.finalizadaEm)+'</dd>':'')+
    (c.nota?'<dt>Avaliação</dt><dd>'+'★'.repeat(c.nota)+'☆'.repeat(5-c.nota)+'</dd>':'')+
    '<dt>Histórico</dt><dd><div class="historico">'+esc(c.historico||'Sem registros.')+'</div></dd></dl>';
@@ -562,7 +628,7 @@ $('bTransferir').onclick=function(){
     if(g&&$('mDep').value===c.departamento&&!at)return Promise.reject(new Error('Escolha outro departamento ou o atendente que vai assumir.'));
     return api('transferir',{conversaId:E.sel,departamento:$('mDep').value,atendenteId:at}).then(function(){aviso('Conversa transferida.');abrir(E.sel);atualizarConversas();});},'Transferir');
   function carga(id){return E.conversas.filter(function(x){return String(x.atendenteId)===String(id)&&x.status==='em_atendimento';}).length;}
-  function ats(){var dep=$('mDep').value;$('mAt').innerHTML='<option value="">Distribuição automática</option>'+E.atendentes.filter(function(a){return a.ativo&&lista(a.departamentos).indexOf(dep)>=0;}).map(function(a){var atual=String(a._id)===String(c.atendenteId);return '<option value="'+a._id+'"'+(atual?' disabled':'')+'>'+esc(a.nome)+(a.online?' 🟢':' ⚪')+' · '+carga(a._id)+' em atendimento'+(atual?' (atual)':'')+'</option>';}).join('');}
+  function ats(){var dep=$('mDep').value;$('mAt').innerHTML='<option value="">Distribuição automática</option>'+E.atendentes.filter(function(a){return a.ativo&&lista(a.departamentos).indexOf(dep)>=0;}).map(function(a){var atual=String(a._id)===String(c.atendenteId);return '<option value="'+a._id+'"'+(atual?' disabled':'')+' style="color:'+(a.online?'#15803d':'#b91c1c')+'">✔ '+esc(a.nome)+(a.online?' (online)':' (offline)')+' · '+carga(a._id)+' em atendimento'+(atual?' (atual)':'')+'</option>';}).join('');}
   if(g){$('mDep').onchange=ats;ats();}
 };
 
@@ -614,7 +680,40 @@ $('simTexto').addEventListener('keydown',function(e){if(e.key==='Enter')$('simEn
 $('menu').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
   document.querySelectorAll('#menu button').forEach(function(x){x.classList.toggle('ativo',x===b);});
   document.querySelectorAll('.pagina').forEach(function(p){p.classList.toggle('visivel',p.id==='p-'+b.dataset.p);});
-  if(b.dataset.p==='relatorios')gerarRelatorio();if(b.dataset.p==='automacoes')carregarAutomacoes();if(b.dataset.p==='usuarios')desenharUsuarios();});
+  if(b.dataset.p==='relatorios')gerarRelatorio();if(b.dataset.p==='automacoes')carregarAutomacoes();if(b.dataset.p==='usuarios')desenharUsuarios();if(b.dataset.p==='conexoes')carregarConexoes();});
+
+// =================== Conexões ===================
+function carregarConexoes(){api('conexoes').then(function(r){E.conexoes=r.conexoes;desenharConexoes();
+  $('cxWhats').innerHTML='<span id="cxWaSt">'+icoStatus(r.whatsapp.configurado,'Configurado','Não configurado')+'</span> <button class="btn" id="cxTestarWa">Testar</button> <span class="cx-detalhe" id="cxWaDet"></span>';
+  $('cxTestarWa').onclick=function(){$('cxWaDet').textContent='Verificando…';api('testarConexao',{canal:'whatsapp'}).then(function(t){$('cxWaSt').innerHTML=icoStatus(t.status==='online');$('cxWaDet').textContent=t.detalhe||'';});};
+}).catch(function(e){aviso(e.message,true);});}
+function desenharConexoes(){
+  $('tConexoes').innerHTML=(E.conexoes||[]).map(function(c){
+    var st=!c.ativo?'<span class="st-ico ina">⏸ Desativada</span>':c.status==='pendente'?icoStatus(false,'','Aguardando configuração'):icoStatus(c.status==='online');
+    var canais=[c.pageId?'<span class="etq facebook">Facebook</span>':'',c.instagramId?'<span class="etq instagram">Instagram</span>':''].join(' ').trim()||'—';
+    return '<tr><td><b>'+esc(c.perfil)+'</b><div style="margin-top:4px">'+canais+'</div></td><td>'+st+(c.verificadoEm?'<div class="cx-detalhe">verificado '+dataHora(c.verificadoEm)+'</div>':'')+'</td><td>'+esc(c.unidade||'Cliente escolhe')+'</td><td class="cx-detalhe">'+esc(c.detalhe||(c.temToken?'':'Sem token'))+'</td>'+
+      '<td style="white-space:nowrap"><button class="btn" data-ed="'+c._id+'">Editar</button> <button class="btn" data-te="'+c._id+'">Testar</button> <button class="btn perigo" data-ex="'+c._id+'">Excluir</button></td></tr>';}).join('')||'<tr><td colspan="5" class="vazio">Nenhum perfil.</td></tr>';
+}
+function atualizarCx(c){E.conexoes=E.conexoes.filter(function(x){return String(x._id)!==String(c._id);}).concat([c]).sort(function(a,b){return a._id-b._id;});desenharConexoes();}
+$('tConexoes').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
+  var c=(E.conexoes||[]).filter(function(x){return String(x._id)===String(b.dataset.ed||b.dataset.te||b.dataset.ex);})[0];if(!c)return;
+  if(b.dataset.ed)formConexao(c);
+  if(b.dataset.te){b.disabled=true;b.textContent='Testando…';api('testarConexao',{id:c._id}).then(function(n){atualizarCx(n);aviso(n.status==='online'?c.perfil+' conectado.':c.perfil+': '+(n.detalhe||'offline'),n.status!=='online');}).catch(function(x){aviso(x.message,true);b.disabled=false;b.textContent='Testar';});}
+  if(b.dataset.ex)excluir('Conexoes',c._id,function(){E.conexoes=E.conexoes.filter(function(x){return x!==c;});desenharConexoes();});});
+$('cxNova').onclick=function(){formConexao({ativo:true,unidade:''});};
+$('cxTestarTodas').onclick=function(){var b=this;b.disabled=true;Promise.all((E.conexoes||[]).map(function(c){return api('testarConexao',{id:c._id}).then(atualizarCx);})).then(function(){b.disabled=false;aviso('Conexões verificadas.');}).catch(function(x){b.disabled=false;aviso(x.message,true);});};
+function formConexao(c){
+  var us=E.config.unidades||[];
+  modal('<h3>'+(c._id?'Editar':'Novo')+' perfil</h3>'+
+    '<div class="campo"><label>Perfil</label><input id="mPerfilCx" placeholder="@acmrio" value="'+esc(c.perfil||'')+'"></div>'+
+    '<div class="campo"><label>Unidade das mensagens deste perfil</label><select id="mUniCx"><option value="">Cliente escolhe a unidade (perfil geral)</option>'+us.map(function(u){return '<option'+(u===c.unidade?' selected':'')+'>'+esc(u)+'</option>';}).join('')+'</select></div>'+
+    '<div class="campo"><label>ID da Página do Facebook</label><input id="mPage" inputmode="numeric" value="'+esc(c.pageId||'')+'"></div>'+
+    '<div class="campo"><label>ID da conta do Instagram (preenchido sozinho ao testar, se vazio)</label><input id="mIg" inputmode="numeric" value="'+esc(c.instagramId||'')+'"></div>'+
+    '<div class="campo"><label>'+(c.temToken?'Token da Página (deixe em branco para manter o atual)':'Token da Página (Page Access Token)')+'</label><input id="mToken" type="password" autocomplete="off"></div>'+
+    '<label class="check"><input type="checkbox" id="mAtivoCx"'+(c.ativo?' checked':'')+'> Ativo</label>',function(){
+    return api('salvarConexao',{_id:c._id,perfil:$('mPerfilCx').value,unidade:$('mUniCx').value,pageId:$('mPage').value,instagramId:$('mIg').value,token:$('mToken').value,ativo:$('mAtivoCx').checked})
+      .then(function(n){atualizarCx(n);aviso(n.status==='online'?'Perfil salvo e conectado.':'Perfil salvo. '+(n.detalhe||''),n.status!=='online');});});
+}
 
 // =================== Relatórios ===================
 function montarFiltrosRelatorio(){
@@ -664,7 +763,7 @@ $('rCsv').onclick=function(){
 };
 
 // =================== Automações ===================
-var CAMPOS={aBoasVindas:'boasVindas',aEscolhaDep:'escolhaDepartamento',aInvalida:'opcaoInvalida',aFila:'fila',aAssumiu:'atendenteAssumiu',aFinal:'finalizacao',aPesq:'pesquisa',aPesqObg:'agradecimentoPesquisa'};
+var CAMPOS={aBoasVindas:'boasVindas',aBoasUni:'boasVindasUnidade',aEscolhaDep:'escolhaDepartamento',aInvalida:'opcaoInvalida',aFila:'fila',aAssumiu:'atendenteAssumiu',aFinal:'finalizacao',aPesq:'pesquisa',aPesqObg:'agradecimentoPesquisa'};
 function carregarAutomacoes(){
   Object.keys(CAMPOS).forEach(function(id){$(id).value=E.config[CAMPOS[id]]||'';});
   $('aUnidades').value=(E.config.unidades||[]).join('\n');$('aDistrib').checked=!!E.config.distribuicaoAutomatica;$('aPesqAtiva').checked=!!E.config.pesquisaAtiva;$('aAlertaMin').value=E.config.alertaEsperaMin||30;
@@ -681,31 +780,32 @@ function desenharRespostas(){
 }
 $('aNovaResp').onclick=function(){formResposta({});};
 $('tRespostas').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
-  if(b.dataset.ed)formResposta(E.respostas.filter(function(r){return r._id===b.dataset.ed;})[0]);
-  if(b.dataset.ex)excluir('Respostas',b.dataset.ex,function(){E.respostas=E.respostas.filter(function(r){return r._id!==b.dataset.ex;});desenharRespostas();});});
+  if(b.dataset.ed)formResposta(E.respostas.filter(function(r){return String(r._id)===String(b.dataset.ed);})[0]);
+  if(b.dataset.ex)excluir('Respostas',b.dataset.ex,function(){E.respostas=E.respostas.filter(function(r){return String(r._id)!==String(b.dataset.ex);});desenharRespostas();});});
 function formResposta(r){
   modal('<h3>'+(r._id?'Editar':'Nova')+' resposta rápida</h3><div class="campo"><label>Atalho (sem a barra)</label><input id="mAt" value="'+esc(r.atalho||'')+'"></div><div class="campo"><label>Texto ({cliente} = nome do cliente)</label><textarea id="mTx" rows="4">'+esc(r.texto||'')+'</textarea></div><div class="campo"><label>Departamento</label><select id="mDp"><option value="">Todos</option>'+opcoesDeps(r.departamento,false)+'</select></div>',function(){
     var item=Object.assign({},r,{atalho:$('mAt').value.replace(/^\//,'').trim(),texto:$('mTx').value.trim(),departamento:$('mDp').value});
     if(!item.atalho||!item.texto)return Promise.reject(new Error('Preencha atalho e texto.'));
-    return api('salvarResposta',item).then(function(s){E.respostas=E.respostas.filter(function(x){return x._id!==s._id;}).concat([s]);desenharRespostas();aviso('Resposta salva.');});});
+    return api('salvarResposta',item).then(function(s){E.respostas=E.respostas.filter(function(x){return String(x._id)!==String(s._id);}).concat([s]);desenharRespostas();aviso('Resposta salva.');});});
 }
 
 // =================== Usuários e departamentos ===================
 function desenharUsuarios(){
-  $('tAtendentes').innerHTML=E.atendentes.map(function(a){return '<tr><td><b>'+esc(a.nome)+'</b></td><td>'+esc(a.email)+'</td><td>'+(PERFIS[a.perfil]||'Atendente')+'</td><td>'+lista(a.departamentos).map(nomeDep).map(esc).join(', ')+'</td><td>'+esc(lista(a.unidades).join(', ')||'—')+'</td><td>'+(a.ativo?(a.online?'🟢 Online':'⚪ Offline'):'⛔ Inativo')+'</td><td style="white-space:nowrap"><button class="btn" data-ed="'+a._id+'">Editar</button> <button class="btn perigo" data-ex="'+a._id+'">Excluir</button></td></tr>';}).join('');
+  $('tAtendentes').innerHTML=E.atendentes.map(function(a){return '<tr><td style="white-space:nowrap">'+fotoAt(a,30)+' <b>'+esc(a.nome)+'</b></td><td>'+esc(a.email)+'</td><td>'+(PERFIS[a.perfil]||'Atendente')+'</td><td>'+lista(a.departamentos).map(nomeDep).map(esc).join(', ')+'</td><td>'+esc(lista(a.unidades).join(', ')||'—')+'</td><td>'+(a.ativo?icoStatus(a.online):'<span class="st-ico ina">⛔ Inativo</span>')+'</td><td style="white-space:nowrap"><button class="btn" data-ed="'+a._id+'">Editar</button> <button class="btn perigo" data-ex="'+a._id+'">Excluir</button></td></tr>';}).join('');
   $('tDeps').innerHTML=E.deps.map(function(d){return '<tr><td>'+esc(d.unidade||'—')+'</td><td>'+(d.numero||'—')+'</td><td><b>'+esc(d.nome)+'</b></td><td>'+esc(d.chave)+'</td><td>'+(d.ativo?'Sim':'Não')+'</td><td style="white-space:nowrap"><button class="btn" data-ed="'+d._id+'">Editar</button> <button class="btn perigo" data-ex="'+d._id+'">Excluir</button></td></tr>';}).join('');
 }
 $('uNovo').onclick=function(){formAtendente({ativo:true,perfil:'atendente'});};
 $('dNovo').onclick=function(){formDep({ativo:true,unidade:(E.minhasUnidades||[])[0]});};
 $('tAtendentes').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
-  if(b.dataset.ed)formAtendente(E.atendentes.filter(function(a){return a._id===b.dataset.ed;})[0]);
-  if(b.dataset.ex){if(b.dataset.ex===E.eu._id)return aviso('Você não pode excluir o seu próprio usuário.',true);excluir('Atendentes',b.dataset.ex,function(){E.atendentes=E.atendentes.filter(function(a){return a._id!==b.dataset.ex;});desenharUsuarios();});}});
+  if(b.dataset.ed)formAtendente(E.atendentes.filter(function(a){return String(a._id)===String(b.dataset.ed);})[0]);
+  if(b.dataset.ex){if(String(b.dataset.ex)===String(E.eu._id))return aviso('Você não pode excluir o seu próprio usuário.',true);excluir('Atendentes',b.dataset.ex,function(){E.atendentes=E.atendentes.filter(function(a){return String(a._id)!==String(b.dataset.ex);});desenharUsuarios();});}});
 $('tDeps').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
-  if(b.dataset.ed)formDep(E.deps.filter(function(d){return d._id===b.dataset.ed;})[0]);
-  if(b.dataset.ex)excluir('Departamentos',b.dataset.ex,function(){E.deps=ordenarDeps(E.deps.filter(function(d){return d._id!==b.dataset.ex;}));desenharUsuarios();montarFiltrosRelatorio();});});
+  if(b.dataset.ed)formDep(E.deps.filter(function(d){return String(d._id)===String(b.dataset.ed);})[0]);
+  if(b.dataset.ex)excluir('Departamentos',b.dataset.ex,function(){E.deps=ordenarDeps(E.deps.filter(function(d){return String(d._id)!==String(b.dataset.ex);}));desenharUsuarios();montarFiltrosRelatorio();});});
 function formAtendente(a){
   var deps=lista(a.departamentos);
-  modal('<h3>'+(a._id?'Editar':'Novo')+' atendente</h3>'+
+  var est={};
+  modal('<h3>'+(a._id?'Editar':'Novo')+' atendente</h3>'+campoFoto(a)+
     '<div class="campo"><label>Nome</label><input id="mNome" value="'+esc(a.nome||'')+'"></div>'+
     '<div class="campo"><label>E-mail de login</label><input id="mEmail" type="email" value="'+esc(a.email||'')+'"></div>'+
     '<div class="campo"><label>'+(a._id?'Nova senha (deixe em branco para manter)':'Senha inicial (mínimo 8 caracteres)')+'</label><input id="mSenha" type="password" autocomplete="new-password"></div>'+
@@ -717,7 +817,14 @@ function formAtendente(a){
     if(!item.nome||!/^\S+@\S+\.\S+$/.test(item.email))return Promise.reject(new Error('Informe nome e e-mail válido.'));
     if(item.online==null)item.online=false;
     if(!item._id&&item.senha.length<8)return Promise.reject(new Error('Defina uma senha inicial com ao menos 8 caracteres.'));
-    return api('salvarAtendente',item).then(function(s){E.atendentes=E.atendentes.filter(function(x){return x._id!==s._id;}).concat([s]);desenharUsuarios();aviso('Atendente salvo.');});});
+    delete item.foto;
+    return api('salvarAtendente',item).then(function(s){
+      s.foto=a.foto||'';
+      var fim=function(){E.atendentes=E.atendentes.filter(function(x){return String(x._id)!==String(s._id);}).concat([s]).sort(function(x,y){return ALFA.compare(x.nome,y.nome);});
+        if(String(s._id)===String(E.eu._id)){E.eu.foto=s.foto;desenharEuFoto();}desenharUsuarios();aviso('Atendente salvo.');};
+      if(!est.mudou)return fim();
+      return api('salvarFoto',{atendenteId:s._id,foto:est.foto}).then(function(){s.foto=est.foto;fim();});});});
+  ligarCampoFoto(a,est);
 }
 function formDep(d){
   var us=E.minhasUnidades||[];

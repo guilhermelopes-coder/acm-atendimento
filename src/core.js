@@ -17,14 +17,15 @@ const PADRAO = {
   pesquisa: 'Como você avalia este atendimento? Responda de 1 (ruim) a 5 (ótimo).',
   agradecimentoPesquisa: 'Obrigado pela avaliação! 💙',
   distribuicaoAutomatica: true,
-  alertaEsperaMin: 30
+  alertaEsperaMin: 30,
+  boasVindasUnidade: 'Olá! 👋 Bem-vindo(a) à ACM {unidade}.'
 };
 
 // Colunas no formato usado pelo painel (camelCase, _id).
 const COL_CONVERSA = `id AS "_id", cliente_id AS "clienteId", cliente_nome AS "clienteNome", canal,
   externo_id AS "externoId", status, unidade, departamento, atendente_id AS "atendenteId",
   atendente_nome AS "atendenteNome", iniciada_em AS "iniciadaEm", atualizada_em AS "atualizadaEm",
-  finalizada_em AS "finalizadaEm", fila_desde AS "filaDesde", nota, nao_lidas AS "naoLidas", ultima_mensagem AS "ultimaMensagem", historico`;
+  finalizada_em AS "finalizadaEm", fila_desde AS "filaDesde", conexao_id AS "conexaoId", conexao, nota, nao_lidas AS "naoLidas", ultima_mensagem AS "ultimaMensagem", historico`;
 const COL_MENSAGEM = `id AS "_id", conversa_id AS "conversaId", direcao, autor, texto,
   anexo_url AS "anexoUrl", anexo_tipo AS "anexoTipo", anexo_nome AS "anexoNome", data`;
 const COL_ATENDENTE = `id AS "_id", nome, email, perfil, departamentos, unidades, online, ativo`;
@@ -91,12 +92,16 @@ async function log(conversaId, texto) {
 // Envia ao cliente e registra. Falha no envio é registrada no histórico, sem derrubar o fluxo.
 async function responder(conversa, texto, autor, anexo) {
   const m = await registrarMensagem(conversa._id, 'saida', autor || 'ACM', texto, anexo);
+  // Facebook/Instagram: responde pelo perfil (conexão) que recebeu a mensagem, com o token dele.
+  const cx = conversa.conexaoId ? await um('SELECT id, token FROM conexoes WHERE id = $1', [conversa.conexaoId]) : null;
   try {
-    const r = await enviarParaCanal(conversa.canal, conversa.externoId, texto, anexo);
+    const r = await enviarParaCanal(conversa.canal, conversa.externoId, texto, anexo, cx && cx.token);
     if (r && r.pulado) console.warn('[envio]', r.pulado, '- mensagem registrada apenas no painel.');
+    else if (cx) await q(`UPDATE conexoes SET status = 'online', detalhe = '', verificado_em = now() WHERE id = $1`, [cx.id]);
   } catch (e) {
     console.error('[envio]', e.message);
     await log(conversa._id, '⚠️ Falha ao entregar a mensagem pelo canal: ' + e.message.slice(0, 200));
+    if (cx) await q(`UPDATE conexoes SET status = 'offline', detalhe = $2, verificado_em = now() WHERE id = $1`, [cx.id, e.message.slice(0, 300)]);
   }
   return m;
 }
@@ -113,17 +118,25 @@ async function conversaAberta(clienteId) {
              ORDER BY id DESC LIMIT 1`, [clienteId, STATUS_ABERTOS]);
 }
 
-async function receberMensagem({ canal, externoId, nome, texto, anexo }) {
+async function receberMensagem({ canal, externoId, nome, texto, anexo, conexao }) {
   const cfg = await lerConfig();
   const cliente = await obterCliente(canal, String(externoId), nome);
   let c = await conversaAberta(cliente.id);
 
   if (!c) {
-    c = await um(`INSERT INTO conversas (cliente_id, cliente_nome, canal, externo_id, status)
-                  VALUES ($1,$2,$3,$4,'menu_unidade') RETURNING ${COL_CONVERSA}`,
-      [cliente.id, cliente.nome || 'Cliente', canal, String(externoId)]);
+    // Perfil de uma unidade (ex.: @acmriolapa) já começa naquela unidade; o perfil geral pergunta a unidade.
+    const uni = conexao && conexao.unidade && cfg.unidades.includes(conexao.unidade) ? conexao.unidade : null;
+    c = await um(`INSERT INTO conversas (cliente_id, cliente_nome, canal, externo_id, status, unidade, conexao_id, conexao)
+                  VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING ${COL_CONVERSA}`,
+      [cliente.id, cliente.nome || 'Cliente', canal, String(externoId), uni ? 'menu_departamento' : 'menu_unidade', uni,
+       conexao ? conexao.id : null, conexao ? conexao.perfil : '']);
     await registrarMensagem(c._id, 'entrada', cliente.nome, texto, anexo);
-    await responder(c, cfg.boasVindas + '\n\n' + menu(cfg.unidades), 'Robô');
+    if (uni) {
+      const deps = await listarDepartamentos(true, uni);
+      await responder(c, tpl(cfg.boasVindasUnidade, { unidade: uni }) + '\n\n' + cfg.escolhaDepartamento + '\n\n' + menu(deps.map(d => d.nome)), 'Robô');
+    } else {
+      await responder(c, cfg.boasVindas + '\n\n' + menu(cfg.unidades), 'Robô');
+    }
     return c;
   }
 
@@ -158,7 +171,7 @@ async function receberMensagem({ canal, externoId, nome, texto, anexo }) {
     // Escreveu outra coisa: encerra a pesquisa e abre um novo atendimento.
     await q(`UPDATE conversas SET status = 'finalizada' WHERE id = $1`, [c._id]);
     await q('DELETE FROM mensagens WHERE id = (SELECT max(id) FROM mensagens WHERE conversa_id = $1)', [c._id]);
-    return receberMensagem({ canal, externoId, nome, texto, anexo });
+    return receberMensagem({ canal, externoId, nome, texto, anexo, conexao });
   }
   return c; // fila / em_atendimento: apenas registra
 }

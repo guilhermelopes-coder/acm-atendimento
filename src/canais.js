@@ -71,8 +71,8 @@ async function enviarWhatsApp(destino, texto, anexo) {
   return postJson(url, { ...base, type: 'text', text: { body: texto } }, token);
 }
 
-async function enviarMeta(destino, texto, anexo) {
-  const token = process.env.META_PAGE_TOKEN;
+async function enviarMeta(destino, texto, anexo, tokenConexao) {
+  const token = tokenConexao || process.env.META_PAGE_TOKEN;
   if (!token) return { pulado: 'Facebook/Instagram não configurado' };
   const url = GRAPH + '/me/messages?access_token=' + encodeURIComponent(token);
   if (anexo) {
@@ -85,9 +85,9 @@ async function enviarMeta(destino, texto, anexo) {
 }
 
 // canal: whatsapp | facebook | instagram
-async function enviarParaCanal(canal, destino, texto, anexo) {
+async function enviarParaCanal(canal, destino, texto, anexo, tokenConexao) {
   if (canal === 'whatsapp') return enviarWhatsApp(destino, texto, anexo);
-  if (canal === 'facebook' || canal === 'instagram') return enviarMeta(destino, texto, anexo);
+  if (canal === 'facebook' || canal === 'instagram') return enviarMeta(destino, texto, anexo, tokenConexao);
   throw new Error('Canal desconhecido: ' + canal);
 }
 

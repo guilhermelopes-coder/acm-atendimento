@@ -79,15 +79,52 @@ const exigirAdmin = eu => { if (eu.perfil !== 'admin') throw erroHttp(403, 'Apen
 function erroHttp(status, msg) { const e = new Error(msg); e.status = status; return e; }
 const lista = v => (Array.isArray(v) ? v : String(v || '').split(',')).map(s => String(s).trim()).filter(Boolean);
 
+// Nunca devolve o token ao navegador: só se ele existe.
+const COL_CONEXAO = `id AS "_id", perfil, page_id AS "pageId", instagram_id AS "instagramId", unidade, ativo, status, detalhe,
+  verificado_em AS "verificadoEm", (token <> '') AS "temToken"`;
+const GRAPH = 'https://graph.facebook.com/v21.0';
+async function grafo(caminho, token) {
+  const r = await fetch(GRAPH + caminho + (caminho.includes('?') ? '&' : '?') + 'access_token=' + encodeURIComponent(token), { signal: AbortSignal.timeout(10000) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw new Error((j.error && j.error.message) || ('HTTP ' + r.status));
+  return j;
+}
+// Confere na Meta se o token abre a Página (e o Instagram vinculado). Grava online/offline.
+async function testarConexao(id) {
+  const c = await um('SELECT * FROM conexoes WHERE id = $1', [id]);
+  if (!c) throw erroHttp(404, 'Conexão não encontrada.');
+  let status = 'offline', detalhe = '';
+  if (!c.token || !c.page_id) detalhe = 'Falta ' + (!c.page_id ? 'o ID da Página' : '') + (!c.page_id && !c.token ? ' e ' : '') + (!c.token ? 'o token' : '') + '.';
+  else {
+    try {
+      const p = await grafo('/' + c.page_id + '?fields=name,instagram_business_account{id,username}', c.token);
+      const ig = p.instagram_business_account;
+      status = 'online';
+      detalhe = 'Página: ' + p.name + (ig ? ' · Instagram: @' + ig.username : ' · sem Instagram vinculado');
+      if (ig && !c.instagram_id) await q('UPDATE conexoes SET instagram_id = $2 WHERE id = $1', [id, ig.id]);
+    } catch (e) { detalhe = e.message.slice(0, 300); }
+  }
+  await q('UPDATE conexoes SET status = $2, detalhe = $3, verificado_em = now() WHERE id = $1', [id, status, detalhe]);
+}
+const whatsappConfigurado = () => ({ configurado: !!(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_ID) });
+async function testarWhatsApp() {
+  if (!whatsappConfigurado().configurado) return { status: 'offline', detalhe: 'Defina WHATSAPP_TOKEN e WHATSAPP_PHONE_ID nas variáveis do Railway.' };
+  try {
+    const p = await grafo('/' + process.env.WHATSAPP_PHONE_ID + '?fields=display_phone_number,verified_name', process.env.WHATSAPP_TOKEN);
+    return { status: 'online', detalhe: (p.verified_name || '') + ' ' + (p.display_phone_number || '') };
+  } catch (e) { return { status: 'offline', detalhe: e.message.slice(0, 300) }; }
+}
+
 const ACOES = {
   async iniciar(_d, eu) {
     const [departamentos, config, atendentes, respostas] = await Promise.all([
       core.listarDepartamentos(false), core.lerConfig(),
-      varios(`SELECT ${core.COL_ATENDENTE} FROM atendentes ORDER BY nome`),
+      varios(`SELECT ${core.COL_ATENDENTE}, foto FROM atendentes ORDER BY nome`),
       varios('SELECT id AS "_id", atalho, texto, departamento FROM respostas ORDER BY atalho')
     ]);
     const minhas = await unidadesDe(eu);
-    return { eu, departamentos, config, atendentes, respostas, minhasUnidades: minhas || config.unidades };
+    const minha = atendentes.find(a => a._id === eu._id);
+    return { eu: { ...eu, foto: minha ? minha.foto : '' }, departamentos, config, atendentes, respostas, minhasUnidades: minhas || config.unidades };
   },
 
   async conversas(d, eu) {
@@ -159,6 +196,49 @@ const ACOES = {
     return core.relatorio({ ...(d || {}), unidadesPermitidas: unis || undefined });
   },
 
+  // Foto de perfil: cada usuário troca a sua; o administrador também pode trocar a de outros.
+  async salvarFoto(d, eu) {
+    const id = d.atendenteId && eu.perfil === 'admin' ? Number(d.atendenteId) : eu._id;
+    const foto = String(d.foto || '');
+    if (foto && !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(foto)) throw erroHttp(400, 'Imagem inválida.');
+    if (foto.length > 300000) throw erroHttp(400, 'Imagem muito grande.');
+    const r = await um('UPDATE atendentes SET foto = $2 WHERE id = $1 RETURNING id', [id, foto]);
+    if (!r) throw erroHttp(404, 'Usuário não encontrado.');
+    return { _id: id, foto };
+  },
+
+  // ----- Conexões (perfis da ACM no Facebook/Instagram) -----
+  async conexoes(d, eu) {
+    exigirAdmin(eu);
+    return { conexoes: await varios(`SELECT ${COL_CONEXAO} FROM conexoes ORDER BY id`), whatsapp: whatsappConfigurado() };
+  },
+  async salvarConexao(d, eu) {
+    exigirAdmin(eu);
+    let perfil = String(d.perfil || '').trim().toLowerCase();
+    if (perfil && perfil[0] !== '@') perfil = '@' + perfil;
+    if (!/^@[a-z0-9._]{2,40}$/.test(perfil)) throw erroHttp(400, 'Informe o perfil, por exemplo @acmrio.');
+    const cfg = await core.lerConfig();
+    const unidade = cfg.unidades.includes(d.unidade) ? d.unidade : '';
+    const pageId = String(d.pageId || '').replace(/\D/g, ''), igId = String(d.instagramId || '').replace(/\D/g, '');
+    if (await um('SELECT 1 FROM conexoes WHERE perfil = $1 AND id <> $2', [perfil, Number(d._id) || 0])) throw erroHttp(400, 'Este perfil já está cadastrado.');
+    let r;
+    if (d._id) {
+      r = await um(`UPDATE conexoes SET perfil=$2, page_id=$3, instagram_id=$4, unidade=$5, ativo=$6 WHERE id=$1 RETURNING id`, [d._id, perfil, pageId, igId, unidade, !!d.ativo]);
+      if (!r) throw erroHttp(404, 'Conexão não encontrada.');
+    } else {
+      r = await um(`INSERT INTO conexoes (perfil, page_id, instagram_id, unidade, ativo) VALUES ($1,$2,$3,$4,$5) RETURNING id`, [perfil, pageId, igId, unidade, !!d.ativo]);
+    }
+    if (d.token) await q(`UPDATE conexoes SET token = $2 WHERE id = $1`, [r.id, String(d.token).trim()]);
+    if (d.token || d.pageId !== undefined) await testarConexao(r.id);
+    return um(`SELECT ${COL_CONEXAO} FROM conexoes WHERE id = $1`, [r.id]);
+  },
+  async testarConexao(d, eu) {
+    exigirAdmin(eu);
+    if (d.canal === 'whatsapp') return testarWhatsApp();
+    await testarConexao(Number(d.id));
+    return um(`SELECT ${COL_CONEXAO} FROM conexoes WHERE id = $1`, [d.id]);
+  },
+
   async alterarSenha(d, eu) {
     const a = await um('SELECT senha_hash FROM atendentes WHERE id = $1', [eu._id]);
     if (!auth.conferirSenha(d.atual || '', a.senha_hash)) throw erroHttp(400, 'Senha atual incorreta.');
@@ -224,7 +304,7 @@ const ACOES = {
 
   async excluir(d, eu) {
     exigirAdmin(eu);
-    const tabelas = { Atendentes: 'atendentes', Departamentos: 'departamentos', Respostas: 'respostas' };
+    const tabelas = { Atendentes: 'atendentes', Departamentos: 'departamentos', Respostas: 'respostas', Conexoes: 'conexoes' };
     const t = tabelas[d.colecao];
     if (!t) throw erroHttp(400, 'Coleção não permitida.');
     if (t === 'atendentes' && Number(d.id) === eu._id) throw erroHttp(400, 'Você não pode excluir o seu próprio usuário.');
@@ -309,6 +389,8 @@ app.post('/webhooks/meta', async (req, res) => {
   const canal = req.body.object === 'instagram' ? 'instagram' : 'facebook';
   try {
     for (const entry of req.body.entry || []) {
+      // entry.id = ID da Página (Messenger) ou da conta do Instagram: diz qual perfil da ACM recebeu.
+      const conexao = await um(`SELECT id, perfil, unidade FROM conexoes WHERE ativo AND ${canal === 'instagram' ? 'instagram_id' : 'page_id'} = $1`, [String(entry.id || '')]);
       for (const ev of entry.messaging || []) {
         if (!ev.message || ev.message.is_echo) continue;
         let anexo = null;
@@ -317,7 +399,7 @@ app.post('/webhooks/meta', async (req, res) => {
           const tipos = { image: 'imagem', audio: 'audio', video: 'video', file: 'documento' };
           anexo = { url: a.payload.url, tipo: tipos[a.type] || 'documento', nome: a.type };
         }
-        await core.receberMensagem({ canal, externoId: ev.sender.id, nome: '', texto: ev.message.text || '', anexo });
+        await core.receberMensagem({ canal, externoId: ev.sender.id, nome: '', texto: ev.message.text || '', anexo, conexao });
       }
     }
   } catch (e) { console.error('[webhook meta]', e); }

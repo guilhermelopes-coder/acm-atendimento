@@ -19,6 +19,8 @@ Roda em **Node.js + PostgreSQL**, hospedado no **Railway** e com o código no **
 - Relatórios com filtros (período, departamento, canal e unidade) e exportação em CSV
 - Quadro **"Aguardando atendimento — últimas 24 horas"** no topo do relatório: quantas conversas estão na fila agora, espera média, maior espera, quantas passaram de 24 h e a lista por ordem de espera (clique para abrir a conversa)
 - **Sininho 🔔 para supervisores e administradores**: avisa (com som e o número no ícone) quando um cliente espera mais de **30 minutos** — na fila sem atendente, ou já em atendimento mas sem resposta do atendente. Mostra só as unidades do supervisor; clique no aviso para abrir a conversa. O limite em minutos pode ser mudado em **Automações**.
+- **Conexões por perfil**: @acmrio, @acmriolapa, @acmrioilha e @acmrio.araras, cada um com a sua Página do Facebook, o Instagram vinculado e o seu token. Mensagens de um perfil de unidade (ex.: @acmriolapa) já começam nos departamentos daquela unidade; o perfil geral pergunta a unidade. A resposta sai pelo mesmo perfil que recebeu. A tela **Conexões** mostra o status de cada uma (✔ verde = online, ✔ vermelho = offline) e tem o botão **Testar**.
+- **Foto de perfil**: cada usuário coloca a sua em "Minha foto" (o administrador também pode trocar a de outros). Aparece no menu, na lista de usuários e nas mensagens do atendente no painel.
 - Administração: automações, respostas rápidas, atendentes (login e senha) e departamentos
 - **Modo demonstração** com dados fictícios: `https://SEU-ENDERECO/?demo=1`
 
@@ -67,7 +69,8 @@ As tabelas são criadas sozinhas na primeira inicialização.
 ## Ligar os canais da Meta
 No app da Meta (developers.facebook.com):
 - **WhatsApp → Configuração → Webhook**: URL `https://SEU-ENDERECO/webhooks/whatsapp`, token = `WEBHOOK_VERIFY_TOKEN`, assinar `messages`.
-- **Messenger → Webhooks** e **Instagram → Webhooks**: URL `https://SEU-ENDERECO/webhooks/meta`, mesmo token, assinar `messages`.
+- **Messenger → Webhooks** e **Instagram → Webhooks**: URL `https://SEU-ENDERECO/webhooks/meta`, mesmo token, assinar `messages`. Inscreva no app **as quatro Páginas** (@acmrio, @acmriolapa, @acmrioilha, @acmrio.araras).
+- No painel, em **Conexões**, edite cada perfil e informe o **ID da Página** e o **token da Página** (Page Access Token, de preferência de longa duração). O ID do Instagram é preenchido sozinho no teste. O sistema identifica o perfil pela mensagem recebida e responde com o token dele. `META_PAGE_TOKEN` continua valendo como reserva para Páginas que não estejam cadastradas.
 - Permissões: `whatsapp_business_messaging`, `pages_messaging`, `instagram_manage_messages`.
 - Informe a URL da sua Política de Privacidade.
 

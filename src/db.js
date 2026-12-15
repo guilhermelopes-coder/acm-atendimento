@@ -105,6 +105,23 @@ ALTER TABLE conversas ADD COLUMN IF NOT EXISTS fila_desde TIMESTAMPTZ;
 UPDATE conversas SET fila_desde = atualizada_em WHERE status = 'fila' AND fila_desde IS NULL;
 -- Chat do Site foi desativado: encerra conversas abertas desse canal (não há mais como respondê-las).
 UPDATE conversas SET status = 'finalizada', finalizada_em = coalesce(finalizada_em, now()) WHERE canal = 'site' AND status <> 'finalizada';
+-- Foto de perfil (imagem pequena em data URL, redimensionada no navegador).
+ALTER TABLE atendentes ADD COLUMN IF NOT EXISTS foto TEXT NOT NULL DEFAULT '';
+-- Conexões: cada perfil da ACM (Página do Facebook + Instagram vinculado) com o seu token.
+CREATE TABLE IF NOT EXISTS conexoes (
+  id SERIAL PRIMARY KEY,
+  perfil TEXT NOT NULL UNIQUE,
+  page_id TEXT NOT NULL DEFAULT '',
+  instagram_id TEXT NOT NULL DEFAULT '',
+  token TEXT NOT NULL DEFAULT '',
+  unidade TEXT NOT NULL DEFAULT '',
+  ativo BOOLEAN NOT NULL DEFAULT true,
+  status TEXT NOT NULL DEFAULT 'pendente',
+  detalhe TEXT NOT NULL DEFAULT '',
+  verificado_em TIMESTAMPTZ
+);
+ALTER TABLE conversas ADD COLUMN IF NOT EXISTS conexao_id INT;
+ALTER TABLE conversas ADD COLUMN IF NOT EXISTS conexao TEXT NOT NULL DEFAULT '';
 `;
 
 const DEPS_PADRAO = [['secretaria', 'Secretaria'], ['financeiro', 'Financeiro'], ['esportes', 'Esportes'], ['eventos', 'Eventos']];
@@ -163,6 +180,11 @@ async function migrar() {
     }
   }
   await separarDepartamentosPorUnidade();
+  // Perfis da ACM nas redes sociais (IDs e token são preenchidos depois, em Conexões).
+  const cx = await um('SELECT count(*)::int AS n FROM conexoes');
+  if (cx.n === 0) {
+    await q(`INSERT INTO conexoes (perfil, unidade) VALUES ('@acmrio',''), ('@acmriolapa','Lapa'), ('@acmrioilha','Ilha'), ('@acmrio.araras','')`);
+  }
   const resp = await um('SELECT count(*)::int AS n FROM respostas');
   if (resp.n === 0) {
     await q(`INSERT INTO respostas (atalho, texto, departamento) VALUES
