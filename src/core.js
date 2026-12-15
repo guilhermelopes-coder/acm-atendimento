@@ -1,0 +1,231 @@
+// Regras de negócio: menu automático (unidade -> departamento), fila e distribuição,
+// mensagens, transferência, finalização, pesquisa de satisfação e relatórios.
+const { q, um, varios } = require('./db');
+const { enviarParaCanal } = require('./canais');
+
+const STATUS_ABERTOS = ['menu_unidade', 'menu_departamento', 'fila', 'em_atendimento', 'aguardando_avaliacao'];
+
+const PADRAO = {
+  unidades: ['Lapa', 'Ilha'],
+  boasVindas: 'Olá! 👋 Bem-vindo(a) à ACM. Para começar, escolha a unidade:',
+  escolhaDepartamento: 'Ótimo! Agora escolha o setor com o qual deseja falar:',
+  opcaoInvalida: 'Não entendi. Responda apenas com o número de uma das opções.',
+  fila: 'Obrigado! Você está na fila e logo um atendente vai falar com você.',
+  atendenteAssumiu: 'Você agora está falando com {atendente}, do setor {departamento}.',
+  finalizacao: 'Seu atendimento foi finalizado. Obrigado pelo contato!',
+  pesquisaAtiva: true,
+  pesquisa: 'Como você avalia este atendimento? Responda de 1 (ruim) a 5 (ótimo).',
+  agradecimentoPesquisa: 'Obrigado pela avaliação! 💙',
+  distribuicaoAutomatica: true
+};
+
+// Colunas no formato usado pelo painel (camelCase, _id).
+const COL_CONVERSA = `id AS "_id", cliente_id AS "clienteId", cliente_nome AS "clienteNome", canal,
+  externo_id AS "externoId", status, unidade, departamento, atendente_id AS "atendenteId",
+  atendente_nome AS "atendenteNome", iniciada_em AS "iniciadaEm", atualizada_em AS "atualizadaEm",
+  finalizada_em AS "finalizadaEm", nota, nao_lidas AS "naoLidas", ultima_mensagem AS "ultimaMensagem", historico`;
+const COL_MENSAGEM = `id AS "_id", conversa_id AS "conversaId", direcao, autor, texto,
+  anexo_url AS "anexoUrl", anexo_tipo AS "anexoTipo", anexo_nome AS "anexoNome", data`;
+const COL_ATENDENTE = `id AS "_id", nome, email, perfil, departamentos, unidades, online, ativo`;
+
+// ---------- Configurações ----------
+async function lerConfig() {
+  const linhas = await varios('SELECT chave, valor FROM configuracoes');
+  const cfg = { ...PADRAO };
+  linhas.forEach(l => { cfg[l.chave] = l.valor; });
+  return cfg;
+}
+
+async function salvarConfig(obj) {
+  for (const chave of Object.keys(obj)) {
+    if (!(chave in PADRAO)) continue;
+    await q(`INSERT INTO configuracoes (chave, valor) VALUES ($1, $2)
+             ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor`, [chave, JSON.stringify(obj[chave])]);
+  }
+  return lerConfig();
+}
+
+const tpl = (txt, v) => String(txt).replace(/\{(\w+)\}/g, (_, k) => (v[k] != null ? v[k] : ''));
+const menu = l => l.map((t, i) => (i + 1) + ' - ' + t).join('\n');
+
+async function listarDepartamentos(somenteAtivos) {
+  return varios(`SELECT id AS "_id", chave, nome, ordem, ativo FROM departamentos
+                 ${somenteAtivos ? 'WHERE ativo' : ''} ORDER BY ordem, nome`);
+}
+
+const conversaPorId = id => um(`SELECT ${COL_CONVERSA} FROM conversas WHERE id = $1`, [id]);
+
+// ---------- Mensagens ----------
+async function registrarMensagem(conversaId, direcao, autor, texto, anexo) {
+  const m = await um(`INSERT INTO mensagens (conversa_id, direcao, autor, texto, anexo_url, anexo_tipo, anexo_nome)
+     VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING ${COL_MENSAGEM}`,
+    [conversaId, direcao, autor, texto || '', anexo ? anexo.url : null, anexo ? anexo.tipo : null, anexo ? anexo.nome : null]);
+  if (direcao !== 'sistema') {
+    await q(`UPDATE conversas SET ultima_mensagem = $2, atualizada_em = now(),
+             nao_lidas = nao_lidas + $3 WHERE id = $1`,
+      [conversaId, anexo ? '📎 ' + anexo.nome : String(texto || '').slice(0, 120), direcao === 'entrada' ? 1 : 0]);
+  }
+  return m;
+}
+
+async function log(conversaId, texto) {
+  const linha = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) + ' — ' + texto;
+  await q(`UPDATE conversas SET historico = CASE WHEN historico = '' THEN $2 ELSE historico || E'\\n' || $2 END WHERE id = $1`, [conversaId, linha]);
+  await registrarMensagem(conversaId, 'sistema', 'Sistema', texto);
+}
+
+// Envia ao cliente e registra. Falha no envio é registrada no histórico, sem derrubar o fluxo.
+async function responder(conversa, texto, autor, anexo) {
+  const m = await registrarMensagem(conversa._id, 'saida', autor || 'ACM', texto, anexo);
+  try {
+    const r = await enviarParaCanal(conversa.canal, conversa.externoId, texto, anexo);
+    if (r && r.pulado) console.warn('[envio]', r.pulado, '- mensagem registrada apenas no painel.');
+  } catch (e) {
+    console.error('[envio]', e.message);
+    await log(conversa._id, '⚠️ Falha ao entregar a mensagem pelo canal: ' + e.message.slice(0, 200));
+  }
+  return m;
+}
+
+// ---------- Entrada (webhooks e Chat do Site) ----------
+async function obterCliente(canal, externoId, nome) {
+  return um(`INSERT INTO clientes (canal, externo_id, nome, telefone) VALUES ($1,$2,$3,$4)
+             ON CONFLICT (canal, externo_id) DO UPDATE SET nome = COALESCE(NULLIF($3,''), clientes.nome)
+             RETURNING id, nome`, [canal, externoId, nome || 'Cliente', canal === 'whatsapp' ? externoId : null]);
+}
+
+async function conversaAberta(clienteId) {
+  return um(`SELECT ${COL_CONVERSA} FROM conversas WHERE cliente_id = $1 AND status = ANY($2)
+             ORDER BY id DESC LIMIT 1`, [clienteId, STATUS_ABERTOS]);
+}
+
+async function receberMensagem({ canal, externoId, nome, texto, anexo }) {
+  const cfg = await lerConfig();
+  const cliente = await obterCliente(canal, String(externoId), nome);
+  let c = await conversaAberta(cliente.id);
+
+  if (!c) {
+    c = await um(`INSERT INTO conversas (cliente_id, cliente_nome, canal, externo_id, status)
+                  VALUES ($1,$2,$3,$4,'menu_unidade') RETURNING ${COL_CONVERSA}`,
+      [cliente.id, cliente.nome || 'Cliente', canal, String(externoId)]);
+    await registrarMensagem(c._id, 'entrada', cliente.nome, texto, anexo);
+    await responder(c, cfg.boasVindas + '\n\n' + menu(cfg.unidades), 'Robô');
+    return c;
+  }
+
+  await registrarMensagem(c._id, 'entrada', cliente.nome, texto, anexo);
+  const n = parseInt(String(texto || '').trim(), 10);
+
+  if (c.status === 'menu_unidade') {
+    const unidade = cfg.unidades[n - 1];
+    if (!unidade) return responder(c, cfg.opcaoInvalida + '\n\n' + menu(cfg.unidades), 'Robô');
+    await q(`UPDATE conversas SET unidade = $2, status = 'menu_departamento' WHERE id = $1`, [c._id, unidade]);
+    const deps = await listarDepartamentos(true);
+    return responder(c, cfg.escolhaDepartamento + '\n\n' + menu(deps.map(d => d.nome)), 'Robô');
+  }
+
+  if (c.status === 'menu_departamento') {
+    const deps = await listarDepartamentos(true);
+    const dep = deps[n - 1];
+    if (!dep) return responder(c, cfg.opcaoInvalida + '\n\n' + menu(deps.map(d => d.nome)), 'Robô');
+    await q(`UPDATE conversas SET departamento = $2, status = 'fila' WHERE id = $1`, [c._id, dep.chave]);
+    await log(c._id, 'Cliente escolheu ' + c.unidade + ' / ' + dep.nome + '.');
+    await responder(c, cfg.fila, 'Robô');
+    if (cfg.distribuicaoAutomatica) await distribuir(await conversaPorId(c._id), cfg);
+    return c;
+  }
+
+  if (c.status === 'aguardando_avaliacao') {
+    if (n >= 1 && n <= 5 && String(texto).trim().length <= 2) {
+      await q(`UPDATE conversas SET nota = $2, status = 'finalizada' WHERE id = $1`, [c._id, n]);
+      await log(c._id, 'Avaliação recebida: ' + n + '/5.');
+      return responder(c, cfg.agradecimentoPesquisa, 'Robô');
+    }
+    // Escreveu outra coisa: encerra a pesquisa e abre um novo atendimento.
+    await q(`UPDATE conversas SET status = 'finalizada' WHERE id = $1`, [c._id]);
+    await q('DELETE FROM mensagens WHERE id = (SELECT max(id) FROM mensagens WHERE conversa_id = $1)', [c._id]);
+    return receberMensagem({ canal, externoId, nome, texto, anexo });
+  }
+  return c; // fila / em_atendimento: apenas registra
+}
+
+// ---------- Distribuição ----------
+async function distribuir(conversa, cfg) {
+  const a = await um(`SELECT ${COL_ATENDENTE},
+      (SELECT count(*) FROM conversas c WHERE c.atendente_id = a.id AND c.status = 'em_atendimento') AS carga
+    FROM atendentes a
+    WHERE ativo AND online AND $1 = ANY(departamentos)
+      AND (cardinality(unidades) = 0 OR $2 = ANY(unidades))
+    ORDER BY carga ASC, random() LIMIT 1`, [conversa.departamento, conversa.unidade || '']);
+  if (!a) return null;
+  return atribuir(conversa, a, cfg);
+}
+
+async function atribuir(conversa, atendente, cfg) {
+  cfg = cfg || await lerConfig();
+  await q(`UPDATE conversas SET atendente_id = $2, atendente_nome = $3, status = 'em_atendimento' WHERE id = $1`,
+    [conversa._id, atendente._id, atendente.nome]);
+  await log(conversa._id, 'Atendimento assumido por ' + atendente.nome + '.');
+  const dep = (await listarDepartamentos(false)).find(d => d.chave === conversa.departamento);
+  await responder(conversa, tpl(cfg.atendenteAssumiu, { atendente: atendente.nome, departamento: dep ? dep.nome : '' }), 'Robô');
+  return conversaPorId(conversa._id);
+}
+
+async function transferir(conversaId, departamento, atendenteId, quem) {
+  const conversa = await conversaPorId(conversaId);
+  if (!conversa) throw new Error('Conversa não encontrada.');
+  const dep = (await listarDepartamentos(false)).find(d => d.chave === departamento);
+  if (!dep) throw new Error('Departamento inválido.');
+  await q(`UPDATE conversas SET departamento = $2, status = 'fila', atendente_id = NULL, atendente_nome = NULL WHERE id = $1`, [conversaId, departamento]);
+  await log(conversaId, quem + ' transferiu para ' + dep.nome + '.');
+  await responder(conversa, 'Estou transferindo você para o setor ' + dep.nome + '. Aguarde um instante.', 'Robô');
+  const atual = await conversaPorId(conversaId);
+  if (atendenteId) {
+    const at = await um(`SELECT ${COL_ATENDENTE} FROM atendentes WHERE id = $1 AND ativo`, [atendenteId]);
+    if (at) return atribuir(atual, at);
+  }
+  return (await distribuir(atual, await lerConfig())) || atual;
+}
+
+async function finalizar(conversaId, quem) {
+  const cfg = await lerConfig();
+  const conversa = await conversaPorId(conversaId);
+  if (!conversa) throw new Error('Conversa não encontrada.');
+  await q(`UPDATE conversas SET finalizada_em = now(), status = $2 WHERE id = $1`,
+    [conversaId, cfg.pesquisaAtiva ? 'aguardando_avaliacao' : 'finalizada']);
+  await log(conversaId, 'Atendimento finalizado por ' + quem + '.');
+  await responder(conversa, cfg.finalizacao, 'Robô');
+  if (cfg.pesquisaAtiva) await responder(conversa, cfg.pesquisa, 'Robô');
+  return conversaPorId(conversaId);
+}
+
+// ---------- Relatórios ----------
+async function relatorio(f) {
+  const cond = [], p = [];
+  const add = (sql, v) => { p.push(v); cond.push(sql.replace('?', '$' + p.length)); };
+  if (f.de) add('iniciada_em >= ?::date', f.de);
+  if (f.ate) add("iniciada_em < (?::date + interval '1 day')", f.ate);
+  if (f.departamento) add('departamento = ?', f.departamento);
+  if (f.canal) add('canal = ?', f.canal);
+  if (f.unidade) add('unidade = ?', f.unidade);
+  if (f.atendenteId) add('atendente_id = ?', f.atendenteId);
+  const where = cond.length ? 'WHERE ' + cond.join(' AND ') : '';
+  const itens = await varios(`SELECT ${COL_CONVERSA} FROM conversas ${where} ORDER BY iniciada_em DESC LIMIT 2000`, p);
+  const notas = itens.filter(i => i.nota);
+  const dur = itens.filter(i => i.finalizadaEm).map(i => (new Date(i.finalizadaEm) - new Date(i.iniciadaEm)) / 60000);
+  const contar = campo => itens.reduce((a, i) => { const k = i[campo] || '—'; a[k] = (a[k] || 0) + 1; return a; }, {});
+  return {
+    total: itens.length,
+    finalizadas: itens.filter(i => i.status === 'finalizada' || i.status === 'aguardando_avaliacao').length,
+    emAberto: itens.filter(i => STATUS_ABERTOS.includes(i.status) && i.status !== 'aguardando_avaliacao').length,
+    notaMedia: notas.length ? +(notas.reduce((a, i) => a + i.nota, 0) / notas.length).toFixed(2) : null,
+    duracaoMediaMin: dur.length ? Math.round(dur.reduce((a, b) => a + b, 0) / dur.length) : null,
+    porCanal: contar('canal'), porDepartamento: contar('departamento'), porUnidade: contar('unidade'),
+    porAtendente: contar('atendenteNome'), conversas: itens.slice(0, 500)
+  };
+}
+
+module.exports = {
+  STATUS_ABERTOS, COL_CONVERSA, COL_MENSAGEM, COL_ATENDENTE, lerConfig, salvarConfig, listarDepartamentos,
+  conversaPorId, registrarMensagem, responder, receberMensagem, distribuir, atribuir, transferir, finalizar, relatorio
+};

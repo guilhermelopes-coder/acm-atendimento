@@ -1,0 +1,81 @@
+// Teste de ponta a ponta contra um servidor rodando.
+// Uso: BASE=http://localhost:3000 ADMIN_EMAIL=... ADMIN_SENHA=... WEBHOOK_VERIFY_TOKEN=... npm test
+const BASE = process.env.BASE || 'http://localhost:3000';
+let cookie = '', falhas = 0;
+const ok = (cond, msg) => { console.log((cond ? '✔' : '✘') + ' ' + msg); if (!cond) falhas++; };
+async function req(metodo, caminho, corpo) {
+  const r = await fetch(BASE + caminho, { method: metodo, headers: { 'Content-Type': 'application/json', cookie }, body: corpo ? JSON.stringify(corpo) : undefined });
+  const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+  const t = await r.text(); let j; try { j = JSON.parse(t); } catch (e) { j = t; }
+  return { status: r.status, j };
+}
+const acao = (a, d) => req('POST', '/api/acao/' + a, d || {});
+const wa = (from, nome, texto) => req('POST', '/webhooks/whatsapp', { entry: [{ changes: [{ value: { contacts: [{ wa_id: from, profile: { name: nome } }], messages: [{ from, id: 'm' + Math.random(), type: 'text', text: { body: texto } }] } }] }] });
+const espera = ms => new Promise(r => setTimeout(r, ms));
+
+(async () => {
+  const v = await req('GET', '/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=' + process.env.WEBHOOK_VERIFY_TOKEN + '&hub.challenge=123');
+  ok(v.status === 200 && String(v.j) === '123', 'verificação do webhook');
+  ok((await req('GET', '/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=errado&hub.challenge=1')).status === 403, 'webhook recusa token errado');
+  ok((await acao('iniciar')).status === 401, 'painel exige login');
+  ok((await req('POST', '/api/login', { email: process.env.ADMIN_EMAIL, senha: 'errada' })).status === 401, 'login recusa senha errada');
+  ok((await req('POST', '/api/login', { email: process.env.ADMIN_EMAIL, senha: process.env.ADMIN_SENHA })).status === 200, 'login do administrador');
+  const ini = await acao('iniciar');
+  ok(ini.status === 200 && ini.j.dados.eu.perfil === 'admin' && ini.j.dados.departamentos.length === 4, 'iniciar painel');
+  await acao('disponibilidade', { online: true });
+
+  const tel = '55219' + Math.floor(Math.random() * 1e8);
+  await wa(tel, 'Maria Teste', 'Oi'); await espera(300);
+  await wa(tel, 'Maria Teste', '9'); await espera(300);
+  await wa(tel, 'Maria Teste', '1'); await espera(300);
+  await wa(tel, 'Maria Teste', '2'); await espera(500);
+  let lista = (await acao('conversas')).j.dados;
+  let c = lista.find(x => x.externoId === tel);
+  ok(c && c.status === 'em_atendimento' && c.unidade === 'Lapa' && c.departamento === 'financeiro', 'menu unidade → departamento → distribuição (' + (c && c.status) + ')');
+  ok(c && c.atendenteNome === ini.j.dados.eu.nome, 'atribuída ao atendente online');
+  let ms = (await acao('mensagens', { conversaId: c._id })).j.dados.mensagens;
+  ok(ms.some(m => m.texto.startsWith('Não entendi')), 'opção inválida repete o menu');
+
+  ok((await acao('enviar', { conversaId: c._id, texto: 'Olá Maria!' })).status === 200, 'enviar texto');
+  const env = await acao('enviar', { conversaId: c._id, texto: '', arquivo: { nome: 'boleto.pdf', mime: 'application/pdf', base64: Buffer.from('%PDF-1.4 teste').toString('base64') } });
+  ok(env.status === 200 && env.j.dados.anexoUrl, 'enviar anexo PDF');
+  const url = new URL(env.j.dados.anexoUrl);
+  const an = await fetch(BASE + url.pathname);
+  ok(an.status === 200 && an.headers.get('content-type') === 'application/pdf', 'anexo disponível no link público');
+  const grande = await acao('enviar', { conversaId: c._id, texto: '', arquivo: { nome: 'g.bin', mime: 'application/octet-stream', base64: Buffer.alloc(3 * 1024 * 1024 + 10).toString('base64') } });
+  ok(grande.status >= 400, 'recusa anexo acima de 3 MB');
+
+  ok((await acao('transferir', { conversaId: c._id, departamento: 'esportes' })).status === 200, 'transferir para Esportes');
+  c = (await acao('mensagens', { conversaId: c._id })).j.dados.conversa;
+  ok(c.departamento === 'esportes' && c.status === 'em_atendimento', 'após transferência redistribuída (' + c.status + ')');
+  ok((await acao('finalizar', { conversaId: c._id })).status === 200, 'finalizar');
+  await wa(tel, 'Maria Teste', '5'); await espera(400);
+  c = (await acao('mensagens', { conversaId: c._id })).j.dados.conversa;
+  ok(c.status === 'finalizada' && c.nota === 5, 'pesquisa de satisfação registrada');
+
+  // Chat do site
+  const vis = 'teste' + Date.now();
+  await req('POST', '/api/site/enviar', { visitante: vis, nome: 'Visitante', texto: 'Olá' });
+  const sm = await req('GET', '/api/site/mensagens?visitante=' + vis);
+  ok(sm.j.mensagens.length === 2 && sm.j.mensagens[1].texto.includes('Lapa'), 'chat do site recebe o menu');
+
+  // Administração
+  const novo = await acao('salvarAtendente', { nome: 'Carlos Teste', email: 'carlos' + Date.now() + '@acm.test', perfil: 'atendente', departamentos: 'financeiro', unidades: 'Lapa', ativo: true, senha: 'senha12345' });
+  ok(novo.status === 200 && novo.j.dados.departamentos[0] === 'financeiro', 'cadastrar atendente');
+  ok((await acao('salvarConfig', { pesquisaAtiva: true, unidades: ['Lapa', 'Ilha'] })).status === 200, 'salvar automações');
+  const rr = await acao('salvarResposta', { atalho: 'teste', texto: 'Resposta teste', departamento: '' });
+  ok(rr.status === 200, 'salvar resposta rápida');
+  ok((await acao('excluir', { colecao: 'Respostas', id: rr.j.dados._id })).status === 200, 'excluir resposta rápida');
+  const rel = await acao('relatorio', { de: '2000-01-01', ate: '2100-01-01' });
+  ok(rel.status === 200 && rel.j.dados.total >= 2 && rel.j.dados.notaMedia, 'relatório');
+
+  // Atendente comum não acessa administração
+  const cookieAdmin = cookie; cookie = '';
+  await req('POST', '/api/login', { email: novo.j.dados.email, senha: 'senha12345' });
+  ok((await acao('salvarConfig', { fila: 'x' })).status === 403, 'atendente comum bloqueado na administração');
+  cookie = cookieAdmin;
+  await acao('excluir', { colecao: 'Atendentes', id: novo.j.dados._id });
+
+  console.log(falhas ? `\n${falhas} falha(s).` : '\nTodos os testes passaram.');
+  process.exit(falhas ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

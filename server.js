@@ -1,0 +1,323 @@
+// ACM Atendimento — servidor Express + PostgreSQL (Railway)
+const path = require('path');
+const crypto = require('crypto');
+const express = require('express');
+const db = require('./src/db');
+const { q, um, varios } = db;
+const auth = require('./src/auth');
+const core = require('./src/core');
+const { salvarAnexo, baixarMidiaWhatsApp, tipoDoArquivo } = require('./src/canais');
+
+const app = express();
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+app.use(express.json({ limit: '6mb', verify: (req, _res, buf) => { req.rawBody = buf; } }));
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  next();
+});
+
+const PRODUCAO = process.env.NODE_ENV === 'production' || !!process.env.RAILWAY_ENVIRONMENT;
+
+app.get('/health', async (_req, res) => {
+  try { await q('SELECT 1'); res.json({ ok: true }); } catch (e) { res.status(503).json({ ok: false }); }
+});
+
+// ---------------- Autenticação ----------------
+const tentativas = new Map(); // limite simples contra força bruta: 10 tentativas / 15 min por IP
+function limitar(req) {
+  const ip = req.ip, agora = Date.now();
+  const t = (tentativas.get(ip) || []).filter(x => agora - x < 15 * 60 * 1000);
+  t.push(agora); tentativas.set(ip, t);
+  return t.length > 10;
+}
+
+app.post('/api/login', async (req, res) => {
+  if (limitar(req)) return res.status(429).json({ erro: 'Muitas tentativas. Aguarde alguns minutos.' });
+  const email = String((req.body || {}).email || '').toLowerCase().trim();
+  const senha = String((req.body || {}).senha || '');
+  const a = await um('SELECT id, senha_hash, ativo FROM atendentes WHERE email = $1', [email]);
+  if (!a || !a.ativo || !auth.conferirSenha(senha, a.senha_hash)) {
+    return res.status(401).json({ erro: 'E-mail ou senha incorretos.' });
+  }
+  tentativas.delete(req.ip);
+  auth.criarSessao(res, a.id, PRODUCAO);
+  res.json({ ok: true });
+});
+
+app.post('/api/logout', async (req, res) => {
+  const s = auth.sessao(req);
+  if (s) await q('UPDATE atendentes SET online = false WHERE id = $1', [s.id]);
+  auth.encerrarSessao(res);
+  res.json({ ok: true });
+});
+
+async function atendenteLogado(req) {
+  const s = auth.sessao(req);
+  if (!s) return null;
+  return um(`SELECT ${core.COL_ATENDENTE} FROM atendentes WHERE id = $1 AND ativo`, [s.id]);
+}
+
+// ---------------- Ações do painel ----------------
+const exigirAdmin = eu => { if (eu.perfil !== 'admin') throw erroHttp(403, 'Apenas administradores podem fazer isso.'); };
+function erroHttp(status, msg) { const e = new Error(msg); e.status = status; return e; }
+const lista = v => (Array.isArray(v) ? v : String(v || '').split(',')).map(s => String(s).trim()).filter(Boolean);
+
+const ACOES = {
+  async iniciar(_d, eu) {
+    const [departamentos, config, atendentes, respostas] = await Promise.all([
+      core.listarDepartamentos(false), core.lerConfig(),
+      varios(`SELECT ${core.COL_ATENDENTE} FROM atendentes ORDER BY nome`),
+      varios('SELECT id AS "_id", atalho, texto, departamento FROM respostas ORDER BY atalho')
+    ]);
+    return { eu, departamentos, config, atendentes, respostas };
+  },
+
+  async conversas(d) {
+    if (d.finalizadas) {
+      return varios(`SELECT ${core.COL_CONVERSA} FROM conversas WHERE status = 'finalizada' ORDER BY atualizada_em DESC LIMIT 200`);
+    }
+    return varios(`SELECT ${core.COL_CONVERSA} FROM conversas WHERE status = ANY($1) ORDER BY atualizada_em DESC LIMIT 300`, [core.STATUS_ABERTOS]);
+  },
+
+  async mensagens(d) {
+    await q('UPDATE conversas SET nao_lidas = 0 WHERE id = $1', [d.conversaId]);
+    const conversa = await core.conversaPorId(d.conversaId);
+    if (!conversa) throw erroHttp(404, 'Conversa não encontrada.');
+    const mensagens = await varios(`SELECT ${core.COL_MENSAGEM} FROM mensagens WHERE conversa_id = $1 ORDER BY id LIMIT 2000`, [d.conversaId]);
+    return { conversa, mensagens };
+  },
+
+  async enviar(d, eu) {
+    let conversa = await core.conversaPorId(d.conversaId);
+    if (!conversa) throw erroHttp(404, 'Conversa não encontrada.');
+    if (conversa.status === 'finalizada') throw erroHttp(400, 'Conversa já finalizada.');
+    let anexo = null;
+    if (d.arquivo && d.arquivo.base64) anexo = await salvarAnexo(d.arquivo.nome, d.arquivo.mime, Buffer.from(d.arquivo.base64, 'base64'));
+    if (!String(d.texto || '').trim() && !anexo) throw erroHttp(400, 'Mensagem vazia.');
+    if (!conversa.atendenteId) conversa = await core.atribuir(conversa, eu);
+    return core.responder(conversa, String(d.texto || ''), eu.nome, anexo);
+  },
+
+  async assumir(d, eu) {
+    const c = await core.conversaPorId(d.conversaId);
+    if (!c) throw erroHttp(404, 'Conversa não encontrada.');
+    return core.atribuir(c, eu);
+  },
+
+  transferir: (d, eu) => core.transferir(d.conversaId, d.departamento, d.atendenteId || null, eu.nome),
+  finalizar: (d, eu) => core.finalizar(d.conversaId, eu.nome),
+
+  async disponibilidade(d, eu) {
+    await q('UPDATE atendentes SET online = $2 WHERE id = $1', [eu._id, !!d.online]);
+    if (d.online) {
+      const cfg = await core.lerConfig();
+      const fila = await varios(`SELECT ${core.COL_CONVERSA} FROM conversas WHERE status = 'fila' ORDER BY atualizada_em LIMIT 50`);
+      for (const c of fila) await core.distribuir(c, cfg);
+    }
+    return { ...eu, online: !!d.online };
+  },
+
+  relatorio: d => core.relatorio(d || {}),
+
+  async alterarSenha(d, eu) {
+    const a = await um('SELECT senha_hash FROM atendentes WHERE id = $1', [eu._id]);
+    if (!auth.conferirSenha(d.atual || '', a.senha_hash)) throw erroHttp(400, 'Senha atual incorreta.');
+    if (String(d.nova || '').length < 8) throw erroHttp(400, 'A nova senha precisa ter ao menos 8 caracteres.');
+    await q('UPDATE atendentes SET senha_hash = $2 WHERE id = $1', [eu._id, auth.hashSenha(d.nova)]);
+    return true;
+  },
+
+  // ----- Administração -----
+  async salvarConfig(d, eu) { exigirAdmin(eu); return core.salvarConfig(d); },
+
+  async salvarAtendente(d, eu) {
+    exigirAdmin(eu);
+    const email = String(d.email || '').toLowerCase().trim();
+    if (!d.nome || !/^\S+@\S+\.\S+$/.test(email)) throw erroHttp(400, 'Informe nome e e-mail válido.');
+    const perfil = d.perfil === 'admin' ? 'admin' : 'atendente';
+    if (d._id && Number(d._id) === eu._id && (perfil !== 'admin' || !d.ativo)) throw erroHttp(400, 'Você não pode remover seu próprio acesso de administrador.');
+    const vals = [d.nome.trim(), email, perfil, lista(d.departamentos), lista(d.unidades), !!d.ativo];
+    let r;
+    if (d._id) {
+      r = await um(`UPDATE atendentes SET nome=$2, email=$3, perfil=$4, departamentos=$5, unidades=$6, ativo=$7
+                    WHERE id=$1 RETURNING ${core.COL_ATENDENTE}`, [d._id, ...vals]);
+    } else {
+      if (String(d.senha || '').length < 8) throw erroHttp(400, 'Defina uma senha inicial com ao menos 8 caracteres.');
+      r = await um(`INSERT INTO atendentes (nome, email, perfil, departamentos, unidades, ativo, senha_hash)
+                    VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING ${core.COL_ATENDENTE}`, [...vals, auth.hashSenha(d.senha)]);
+    }
+    if (d._id && d.senha) {
+      if (String(d.senha).length < 8) throw erroHttp(400, 'A senha precisa ter ao menos 8 caracteres.');
+      await q('UPDATE atendentes SET senha_hash = $2 WHERE id = $1', [d._id, auth.hashSenha(d.senha)]);
+    }
+    return r;
+  },
+
+  async salvarDepartamento(d, eu) {
+    exigirAdmin(eu);
+    if (!d.nome) throw erroHttp(400, 'Informe o nome.');
+    if (d._id) {
+      return um(`UPDATE departamentos SET nome=$2, ordem=$3, ativo=$4 WHERE id=$1
+                 RETURNING id AS "_id", chave, nome, ordem, ativo`, [d._id, d.nome, Number(d.ordem) || 1, !!d.ativo]);
+    }
+    return um(`INSERT INTO departamentos (chave, nome, ordem, ativo) VALUES ($1,$2,$3,$4)
+               RETURNING id AS "_id", chave, nome, ordem, ativo`, [d.chave, d.nome, Number(d.ordem) || 1, !!d.ativo]);
+  },
+
+  async salvarResposta(d, eu) {
+    exigirAdmin(eu);
+    if (!d.atalho || !d.texto) throw erroHttp(400, 'Preencha atalho e texto.');
+    if (d._id) {
+      return um(`UPDATE respostas SET atalho=$2, texto=$3, departamento=$4 WHERE id=$1
+                 RETURNING id AS "_id", atalho, texto, departamento`, [d._id, d.atalho, d.texto, d.departamento || '']);
+    }
+    return um(`INSERT INTO respostas (atalho, texto, departamento) VALUES ($1,$2,$3)
+               RETURNING id AS "_id", atalho, texto, departamento`, [d.atalho, d.texto, d.departamento || '']);
+  },
+
+  async excluir(d, eu) {
+    exigirAdmin(eu);
+    const tabelas = { Atendentes: 'atendentes', Departamentos: 'departamentos', Respostas: 'respostas' };
+    const t = tabelas[d.colecao];
+    if (!t) throw erroHttp(400, 'Coleção não permitida.');
+    if (t === 'atendentes' && Number(d.id) === eu._id) throw erroHttp(400, 'Você não pode excluir o seu próprio usuário.');
+    await q(`DELETE FROM ${t} WHERE id = $1`, [d.id]);
+    return true;
+  }
+};
+
+app.post('/api/acao/:acao', async (req, res) => {
+  try {
+    const eu = await atendenteLogado(req);
+    if (!eu) return res.status(401).json({ erro: 'Sessão expirada. Faça login novamente.' });
+    const fn = ACOES[req.params.acao];
+    if (!fn) return res.status(404).json({ erro: 'Ação desconhecida.' });
+    res.json({ ok: true, dados: await fn(req.body || {}, eu) });
+  } catch (e) {
+    if (!e.status) console.error('[api]', req.params.acao, e);
+    res.status(e.status || 500).json({ erro: e.status ? e.message : 'Erro interno: ' + e.message });
+  }
+});
+
+// ---------------- Anexos (link público com token) ----------------
+app.get('/anexos/:token/:nome?', async (req, res) => {
+  const a = await um('SELECT nome, mime, tipo, dados FROM anexos WHERE token = $1', [req.params.token]);
+  if (!a) return res.status(404).send('Anexo não encontrado');
+  const inline = ['imagem', 'audio', 'video', 'pdf'].includes(a.tipo);
+  res.setHeader('Content-Type', a.mime);
+  res.setHeader('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(a.nome)}`);
+  res.setHeader('Cache-Control', 'private, max-age=86400');
+  res.send(a.dados);
+});
+
+// ---------------- Webhooks da Meta ----------------
+function verificarWebhook(req, res) {
+  const token = process.env.WEBHOOK_VERIFY_TOKEN;
+  if (token && req.query['hub.mode'] === 'subscribe' && req.query['hub.verify_token'] === token) {
+    return res.type('text/plain').send(String(req.query['hub.challenge']));
+  }
+  res.status(403).send('Token inválido');
+}
+
+function assinaturaValida(req) {
+  const segredo = process.env.META_APP_SECRET;
+  if (!segredo) return true; // validação opcional
+  const sig = req.headers['x-hub-signature-256'] || '';
+  const esperado = 'sha256=' + crypto.createHmac('sha256', segredo).update(req.rawBody || '').digest('hex');
+  return sig.length === esperado.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(esperado));
+}
+
+app.get('/webhooks/whatsapp', verificarWebhook);
+app.get('/webhooks/meta', verificarWebhook);
+
+app.post('/webhooks/whatsapp', async (req, res) => {
+  if (!assinaturaValida(req)) return res.sendStatus(401);
+  res.send('EVENT_RECEIVED'); // responde já; a Meta reenvia se demorar
+  try {
+    for (const entry of req.body.entry || []) {
+      for (const change of entry.changes || []) {
+        const v = change.value || {};
+        const nomes = {};
+        (v.contacts || []).forEach(c => { nomes[c.wa_id] = c.profile && c.profile.name; });
+        for (const m of v.messages || []) {
+          let texto = '', anexo = null;
+          if (m.type === 'text') texto = m.text.body;
+          else if (m.type === 'interactive') texto = (m.interactive.button_reply || m.interactive.list_reply || {}).title || '';
+          else if (m.type === 'button') texto = m.button.text || '';
+          else if (['image', 'audio', 'video', 'document', 'voice', 'sticker'].includes(m.type)) {
+            const midia = m[m.type];
+            texto = midia.caption || '';
+            anexo = await baixarMidiaWhatsApp(midia.id, midia.filename || (m.type + '-' + m.id));
+          } else texto = '[' + m.type + ']';
+          await core.receberMensagem({ canal: 'whatsapp', externoId: m.from, nome: nomes[m.from], texto, anexo });
+        }
+      }
+    }
+  } catch (e) { console.error('[webhook whatsapp]', e); }
+});
+
+app.post('/webhooks/meta', async (req, res) => {
+  if (!assinaturaValida(req)) return res.sendStatus(401);
+  res.send('EVENT_RECEIVED');
+  const canal = req.body.object === 'instagram' ? 'instagram' : 'facebook';
+  try {
+    for (const entry of req.body.entry || []) {
+      for (const ev of entry.messaging || []) {
+        if (!ev.message || ev.message.is_echo) continue;
+        let anexo = null;
+        const a = (ev.message.attachments || [])[0];
+        if (a && a.payload && a.payload.url) {
+          const tipos = { image: 'imagem', audio: 'audio', video: 'video', file: 'documento' };
+          anexo = { url: a.payload.url, tipo: tipos[a.type] || 'documento', nome: a.type };
+        }
+        await core.receberMensagem({ canal, externoId: ev.sender.id, nome: '', texto: ev.message.text || '', anexo });
+      }
+    }
+  } catch (e) { console.error('[webhook meta]', e); }
+});
+
+// ---------------- Chat do Site (widget público, pode ser colado no Wix ou qualquer site) ----------------
+app.use('/api/site', (req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+});
+const envioSite = new Map(); // limite: 20 mensagens/minuto por visitante
+const idVisitante = v => /^[A-Za-z0-9_-]{8,64}$/.test(String(v || '')) ? String(v) : null;
+
+app.post('/api/site/enviar', async (req, res) => {
+  const visitante = idVisitante((req.body || {}).visitante);
+  const texto = String((req.body || {}).texto || '').trim().slice(0, 2000);
+  if (!visitante || !texto) return res.status(400).json({ erro: 'Dados inválidos.' });
+  const agora = Date.now(), t = (envioSite.get(visitante) || []).filter(x => agora - x < 60000);
+  if (t.length >= 20) return res.status(429).json({ erro: 'Muitas mensagens. Aguarde um instante.' });
+  t.push(agora); envioSite.set(visitante, t);
+  try {
+    const nome = String(req.body.nome || '').trim().slice(0, 80) || 'Visitante do site';
+    await core.receberMensagem({ canal: 'site', externoId: visitante, nome, texto });
+    res.json({ ok: true });
+  } catch (e) { console.error('[site]', e); res.status(500).json({ erro: 'Erro ao enviar.' }); }
+});
+
+app.get('/api/site/mensagens', async (req, res) => {
+  const visitante = idVisitante(req.query.visitante);
+  if (!visitante) return res.status(400).json({ erro: 'Visitante inválido.' });
+  const depois = Number(req.query.depois) || 0;
+  const msgs = await varios(`SELECT m.id, m.direcao, m.autor, m.texto, m.anexo_url AS "anexoUrl", m.anexo_nome AS "anexoNome", m.data
+    FROM mensagens m JOIN conversas c ON c.id = m.conversa_id
+    WHERE c.canal = 'site' AND c.externo_id = $1 AND m.direcao <> 'sistema' AND m.id > $2
+    ORDER BY m.id LIMIT 200`, [visitante, depois]);
+  res.json({ mensagens: msgs });
+});
+
+// ---------------- Arquivos do painel ----------------
+app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'], maxAge: '5m' }));
+
+const PORTA = process.env.PORT || 3000;
+db.migrar().then(() => {
+  app.listen(PORTA, '0.0.0.0', () => console.log('ACM Atendimento no ar na porta ' + PORTA));
+}).catch(e => { console.error('Falha ao preparar o banco:', e); process.exit(1); });

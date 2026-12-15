@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACM Atendimento</title>
+<style>
+:root{
+  --azul:#0b3d91;--azul2:#1554c0;--fundo:#f3f5f9;--card:#fff;--borda:#e3e7ee;--texto:#1d2433;--suave:#6b7489;
+  --wa:#25D366;--fb:#1877F2;--ig:#E1306C;--st:#38BDF8;--ok:#16a34a;--alerta:#f59e0b;--erro:#dc2626;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--texto);background:var(--fundo);font-size:14px}
+button{font:inherit;cursor:pointer}
+input,select,textarea{font:inherit;padding:8px 10px;border:1px solid var(--borda);border-radius:8px;background:#fff;color:var(--texto);width:100%}
+textarea{resize:vertical}
+.app{display:flex;height:100vh;overflow:hidden}
+/* Menu lateral */
+.lateral{width:220px;background:var(--azul);color:#fff;display:flex;flex-direction:column;flex-shrink:0}
+.marca{display:flex;align-items:center;gap:10px;padding:18px 16px;border-bottom:1px solid rgba(255,255,255,.12)}
+.marca .logo{width:40px;height:40px;border-radius:10px;background:#fff;color:var(--azul);font-weight:800;display:grid;place-items:center;font-size:13px;letter-spacing:.5px}
+.marca b{display:block;font-size:15px}.marca small{opacity:.75}
+.menu{padding:10px 8px;flex:1}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;color:#dbe6ff;padding:10px 12px;border-radius:8px;text-align:left}
+.menu button:hover{background:rgba(255,255,255,.08)}
+.menu button.ativo{background:#fff;color:var(--azul);font-weight:600}
+.usuario{padding:14px 16px;border-top:1px solid rgba(255,255,255,.12);font-size:13px}
+.usuario label{display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer}
+.usuario input{width:auto}
+.demo-tag{background:var(--alerta);color:#111;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;display:inline-block;margin-top:6px}
+/* Páginas */
+.pagina{flex:1;display:none;min-width:0}
+.pagina.visivel{display:flex}
+.rolagem{overflow:auto;padding:24px;width:100%}
+h2{margin:0 0 16px;font-size:20px}h3{margin:0 0 10px;font-size:16px}
+/* Atendimento */
+.lista{width:330px;border-right:1px solid var(--borda);background:var(--card);display:flex;flex-direction:column;flex-shrink:0}
+.lista-topo{padding:14px;border-bottom:1px solid var(--borda)}
+.filtros{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.filtro{display:flex;align-items:center;gap:5px;border:1px solid var(--borda);background:#fff;border-radius:99px;padding:5px 10px;font-size:12px}
+.filtro.ativo{background:var(--azul);border-color:var(--azul);color:#fff}
+.abas{display:flex;gap:4px;margin-top:10px}
+.abas button{flex:1;border:0;background:var(--fundo);padding:7px;border-radius:8px;font-size:12px}
+.abas button.ativo{background:var(--azul2);color:#fff}
+.conversas{overflow:auto;flex:1}
+.conv{padding:12px 14px;border-bottom:1px solid var(--borda);cursor:pointer;display:flex;gap:10px}
+.conv:hover{background:#f7f9fc}.conv.sel{background:#eaf1ff}
+.avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;flex-shrink:0;position:relative}
+.avatar .ic{position:absolute;right:-3px;bottom:-3px;width:18px;height:18px;border-radius:50%;border:2px solid #fff;display:grid;place-items:center}
+.conv-info{min-width:0;flex:1}
+.conv-l1{display:flex;justify-content:space-between;gap:6px}
+.conv-l1 b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conv-l1 small{color:var(--suave);flex-shrink:0}
+.conv-msg{color:var(--suave);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 5px}
+.etq{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:2px 8px;border-radius:99px;font-weight:600;margin-right:4px}
+.etq.whatsapp{background:#dcfce7;color:#15803d}.etq.facebook{background:#dbeafe;color:#1d4ed8}
+.etq.instagram{background:#fce7f3;color:#be185d}.etq.site{background:#e0f2fe;color:#0369a1}
+.etq.st{background:#eef0f4;color:#475066}
+.badge{background:var(--erro);color:#fff;border-radius:99px;font-size:11px;padding:1px 7px;font-weight:700}
+.chat{flex:1;display:flex;flex-direction:column;min-width:0}
+.chat-topo{background:var(--card);border-bottom:1px solid var(--borda);padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.chat-topo .nome{flex:1;min-width:150px}
+.btn{border:1px solid var(--borda);background:#fff;padding:7px 12px;border-radius:8px}
+.btn.prim{background:var(--azul2);border-color:var(--azul2);color:#fff}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.perigo{color:var(--erro);border-color:#f3c4c4}
+.btn:disabled{opacity:.5;cursor:default}
+.mensagens{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:8px;background:#eef2f7}
+.msg{max-width:70%;padding:8px 12px;border-radius:12px;white-space:pre-wrap;word-wrap:break-word;line-height:1.4;box-shadow:0 1px 1px rgba(0,0,0,.05)}
+.msg small{display:block;font-size:11px;color:var(--suave);margin-top:4px}
+.msg.entrada{background:#fff;align-self:flex-start}
+.msg.saida{background:#d9e8ff;align-self:flex-end}
+.msg.sistema{align-self:center;background:#fff7e0;color:#7a5a00;font-size:12px;max-width:90%}
+.msg img,.msg video{max-width:240px;border-radius:8px;display:block;margin-bottom:4px}
+.msg audio{max-width:240px;display:block}
+.msg a{color:var(--azul2)}
+.vazio{margin:auto;color:var(--suave);text-align:center;padding:30px}
+.compor{background:var(--card);border-top:1px solid var(--borda);padding:10px 12px;position:relative}
+.compor-linha{display:flex;gap:8px;align-items:flex-end}
+.compor textarea{min-height:42px;max-height:140px}
+.anexo-prev{font-size:12px;background:var(--fundo);padding:6px 10px;border-radius:8px;margin-bottom:8px;display:none;justify-content:space-between}
+.sugestoes{position:absolute;bottom:100%;left:12px;right:12px;background:#fff;border:1px solid var(--borda);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);max-height:220px;overflow:auto;display:none}
+.sugestoes div{padding:8px 12px;cursor:pointer;border-bottom:1px solid var(--borda)}
+.sugestoes div:hover,.sugestoes div.sel{background:#eaf1ff}
+.info{width:280px;border-left:1px solid var(--borda);background:var(--card);overflow:auto;padding:16px;flex-shrink:0}
+.info dl{margin:0}.info dt{font-size:11px;text-transform:uppercase;color:var(--suave);margin-top:12px;letter-spacing:.4px}
+.info dd{margin:3px 0 0;font-weight:600}
+.historico{font-size:12px;white-space:pre-wrap;color:var(--suave);background:var(--fundo);border-radius:8px;padding:8px;margin-top:4px;font-weight:400}
+/* Cartões e tabelas */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px}
+.card{background:var(--card);border:1px solid var(--borda);border-radius:12px;padding:16px}
+.card .num{font-size:26px;font-weight:800;color:var(--azul)}
+.card .rot{color:var(--suave);font-size:12px}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;margin-bottom:16px}
+.grade label{font-size:12px;color:var(--suave);display:block}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden;border:1px solid var(--borda)}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--borda);font-size:13px}
+th{background:#f7f9fc;font-size:12px;color:var(--suave)}
+.barra{height:8px;border-radius:4px;background:var(--azul2)}
+.bloco{background:var(--card);border:1px solid var(--borda);border-radius:12px;padding:18px;margin-bottom:16px}
+.campo{margin-bottom:12px}.campo label{display:block;font-size:12px;color:var(--suave);margin-bottom:4px}
+.check{display:inline-flex;gap:6px;align-items:center;margin:0 12px 6px 0}.check input{width:auto}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+/* Modal e aviso */
+.fundo-modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal{background:#fff;border-radius:14px;padding:20px;width:440px;max-width:100%;max-height:90vh;overflow:auto}
+.modal .acoes{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.aviso{position:fixed;bottom:18px;right:18px;background:#111827;color:#fff;padding:10px 14px;border-radius:10px;display:none;z-index:60;max-width:360px}
+.aviso.erro{background:var(--erro)}
+.login{position:fixed;inset:0;background:linear-gradient(135deg,var(--azul),var(--azul2));display:none;align-items:center;justify-content:center;z-index:80;padding:16px}
+.login form{background:#fff;border-radius:16px;padding:28px;width:360px;max-width:100%;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.login .logo{width:52px;height:52px;border-radius:12px;background:var(--azul);color:#fff;font-weight:800;display:grid;place-items:center;margin-bottom:12px}
+.login p{color:var(--suave);margin:4px 0 18px}.login .erro{color:var(--erro);min-height:20px;font-size:13px;margin:8px 0}
+.login a{color:var(--azul2);font-size:13px}
+.links-usuario{margin-top:8px;display:flex;gap:10px}.links-usuario a{color:#dbe6ff;font-size:12px}
+.simulador{background:#fff7e0;border:1px dashed var(--alerta);border-radius:10px;padding:10px;margin-top:10px;font-size:12px}
+.simulador .linha{display:flex;gap:6px;margin-top:6px}
+@media (max-width:1100px){.info{display:none}}
+@media (max-width:820px){
+  .app{flex-direction:column;height:auto;min-height:100vh}
+  .lateral{width:100%}.menu{display:flex;overflow:auto;padding:6px}.menu button{white-space:nowrap;width:auto}
+  .usuario{display:none}.pagina.visivel{flex-direction:column}
+  .lista{width:100%;max-height:45vh}.chat{min-height:70vh}.duas{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="lateral">
+    <div class="marca"><div class="logo">ACM</div><div><b>ACM Atendimento</b><small>Multicanal</small></div></div>
+    <nav class="menu" id="menu">
+      <button data-p="atendimento" class="ativo">💬 Atendimento</button>
+      <button data-p="relatorios">📊 Relatórios</button>
+      <button data-p="automacoes" class="so-admin">⚙️ Automações</button>
+      <button data-p="usuarios" class="so-admin">👥 Usuários</button>
+    </nav>
+    <div class="usuario">
+      <div id="euNome">Carregando…</div>
+      <label><input type="checkbox" id="euOnline"> Disponível para atender</label>
+      <div class="links-usuario" id="linksUsuario" style="display:none"><a href="#" id="lnkSenha">Alterar senha</a><a href="#" id="lnkSair">Sair</a></div>
+      <div id="tagDemo" class="demo-tag" style="display:none">MODO DEMONSTRAÇÃO</div>
+    </div>
+  </aside>
+
+  <!-- ATENDIMENTO -->
+  <section class="pagina visivel" id="p-atendimento">
+    <div class="lista">
+      <div class="lista-topo">
+        <input id="busca" placeholder="Buscar cliente ou mensagem…">
+        <div class="filtros" id="filtrosCanal"></div>
+        <div class="abas" id="abasStatus">
+          <button data-s="todos" class="ativo">Todos</button>
+          <button data-s="minhas">Minhas</button>
+          <button data-s="fila">Fila</button>
+          <button data-s="finalizadas">Finalizadas</button>
+        </div>
+        <div id="simulador" class="simulador" style="display:none">
+          <b>Simular cliente (demonstração)</b>
+          <div class="linha">
+            <select id="simCanal" style="width:120px"><option value="whatsapp">WhatsApp</option><option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="site">Chat do Site</option></select>
+            <input id="simNome" placeholder="Nome" value="Maria Souza">
+          </div>
+          <div class="linha"><input id="simTexto" placeholder="Mensagem do cliente (ex.: Oi, 1, 2…)"><button class="btn prim" id="simEnviar">Enviar</button></div>
+        </div>
+      </div>
+      <div class="conversas" id="listaConversas"></div>
+    </div>
+    <div class="chat">
+      <div class="chat-topo" id="chatTopo" style="display:none">
+        <div class="nome"><b id="cNome"></b><div id="cEtqs"></div></div>
+        <button class="btn" id="bAssumir">Assumir</button>
+        <button class="btn" id="bTransferir">Transferir</button>
+        <button class="btn perigo" id="bFinalizar">Finalizar</button>
+      </div>
+      <div class="mensagens" id="mensagens"><div class="vazio">Selecione uma conversa à esquerda.</div></div>
+      <div class="compor" id="compor" style="display:none">
+        <div class="sugestoes" id="sugestoes"></div>
+        <div class="anexo-prev" id="anexoPrev"><span id="anexoNome"></span><a href="#" id="anexoRemover">remover</a></div>
+        <div class="compor-linha">
+          <button class="btn" id="bAnexo" title="Anexar PDF, documento, áudio, imagem ou vídeo (até 3 MB)">📎</button>
+          <input type="file" id="arquivo" hidden accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,image/*,audio/*,video/*">
+          <textarea id="texto" rows="1" placeholder="Digite a mensagem… (use / para respostas rápidas)"></textarea>
+          <button class="btn prim" id="bEnviar">Enviar</button>
+        </div>
+      </div>
+    </div>
+    <aside class="info" id="info"><div class="vazio">Detalhes da conversa</div></aside>
+  </section>
+
+  <!-- RELATÓRIOS -->
+  <section class="pagina" id="p-relatorios"><div class="rolagem">
+    <h2>Relatórios</h2>
+    <div class="grade">
+      <div><label>De</label><input type="date" id="rDe"></div>
+      <div><label>Até</label><input type="date" id="rAte"></div>
+      <div><label>Departamento</label><select id="rDep"></select></div>
+      <div><label>Canal</label><select id="rCanal"></select></div>
+      <div><label>Unidade</label><select id="rUni"></select></div>
+      <div style="display:flex;gap:6px"><button class="btn prim" id="rGerar">Gerar</button><button class="btn" id="rCsv">Exportar CSV</button></div>
+    </div>
+    <div id="rSaida"></div>
+  </div></section>
+
+  <!-- AUTOMAÇÕES -->
+  <section class="pagina" id="p-automacoes"><div class="rolagem">
+    <h2>Automações</h2>
+    <div class="duas">
+      <div class="bloco">
+        <h3>Menu automático</h3>
+        <div class="campo"><label>Unidades (uma por linha)</label><textarea id="aUnidades" rows="3"></textarea></div>
+        <div class="campo"><label>Boas-vindas (antes da lista de unidades)</label><textarea id="aBoasVindas" rows="2"></textarea></div>
+        <div class="campo"><label>Pedido de departamento</label><textarea id="aEscolhaDep" rows="2"></textarea></div>
+        <div class="campo"><label>Opção inválida</label><textarea id="aInvalida" rows="2"></textarea></div>
+        <div class="campo"><label>Mensagem de fila</label><textarea id="aFila" rows="2"></textarea></div>
+        <div class="campo"><label>Atendente assumiu ({atendente}, {departamento})</label><textarea id="aAssumiu" rows="2"></textarea></div>
+        <label class="check"><input type="checkbox" id="aDistrib"> Distribuir automaticamente para atendente disponível</label>
+      </div>
+      <div class="bloco">
+        <h3>Finalização e pesquisa</h3>
+        <div class="campo"><label>Mensagem de finalização</label><textarea id="aFinal" rows="2"></textarea></div>
+        <label class="check"><input type="checkbox" id="aPesqAtiva"> Enviar pesquisa de satisfação</label>
+        <div class="campo"><label>Pergunta da pesquisa</label><textarea id="aPesq" rows="2"></textarea></div>
+        <div class="campo"><label>Agradecimento da pesquisa</label><textarea id="aPesqObg" rows="2"></textarea></div>
+        <button class="btn prim" id="aSalvar">Salvar automações</button>
+      </div>
+    </div>
+    <div class="bloco">
+      <h3>Respostas rápidas <button class="btn" id="aNovaResp" style="float:right">+ Nova</button></h3>
+      <table><thead><tr><th>Atalho</th><th>Texto</th><th>Departamento</th><th></th></tr></thead><tbody id="tRespostas"></tbody></table>
+    </div>
+  </div></section>
+
+  <!-- USUÁRIOS -->
+  <section class="pagina" id="p-usuarios"><div class="rolagem">
+    <h2>Gerenciamento de Usuários</h2>
+    <div class="bloco">
+      <h3>Atendentes <button class="btn" id="uNovo" style="float:right">+ Novo atendente</button></h3>
+      <table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Departamentos</th><th>Unidades</th><th>Status</th><th></th></tr></thead><tbody id="tAtendentes"></tbody></table>
+    </div>
+    <div class="bloco">
+      <h3>Departamentos <button class="btn" id="dNovo" style="float:right">+ Novo departamento</button></h3>
+      <table><thead><tr><th>Ordem</th><th>Nome</th><th>Chave</th><th>Ativo</th><th></th></tr></thead><tbody id="tDeps"></tbody></table>
+    </div>
+  </div></section>
+</div>
+
+<div class="login" id="telaLogin"><form id="formLogin">
+  <div class="logo">ACM</div><h2>ACM Atendimento</h2><p>Entre com o seu e-mail e senha da equipe.</p>
+  <div class="campo"><label>E-mail</label><input id="lEmail" type="email" autocomplete="username" required></div>
+  <div class="campo"><label>Senha</label><input id="lSenha" type="password" autocomplete="current-password" required></div>
+  <div class="erro" id="lErro"></div>
+  <button class="btn prim" style="width:100%;padding:10px" id="lEntrar">Entrar</button>
+  <p style="margin-top:14px;text-align:center"><a href="?demo=1">Ver demonstração com dados fictícios</a></p>
+</form></div>
+<div class="fundo-modal" id="fundoModal"><div class="modal" id="modal"></div></div>
+<div class="aviso" id="aviso"></div>
+
+<script>
+(function(){
+"use strict";
+// =================== Canais ===================
+var CANAIS = {
+  whatsapp:{nome:'WhatsApp',cor:'var(--wa)',svg:'<svg viewBox="0 0 24 24" width="12" height="12" fill="#fff"><path d="M12 2a10 10 0 0 0-8.6 15l-1.4 5 5.2-1.4A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.2-.8-2.7-1.1-4.4-3.9-4.5-4.1-.1-.2-1.1-1.4-1.1-2.7 0-1.3.7-1.9.9-2.2.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.6 2.1 1.1 1 2 1.3 2.3 1.4.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.2.1.6-.1 1.2z"/></svg>'},
+  facebook:{nome:'Facebook',cor:'var(--fb)',svg:'<svg viewBox="0 0 24 24" width="12" height="12" fill="#fff"><path d="M12 2C6.5 2 2 6.1 2 11.2c0 2.9 1.4 5.5 3.7 7.2V22l3.4-1.9c.9.3 1.9.4 2.9.4 5.5 0 10-4.1 10-9.2S17.5 2 12 2zm1 12.4-2.5-2.7-5 2.7 5.5-5.8 2.6 2.7 4.9-2.7-5.5 5.8z"/></svg>'},
+  instagram:{nome:'Instagram',cor:'var(--ig)',svg:'<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#fff" stroke-width="2.4"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="#fff"/></svg>'},
+  site:{nome:'Chat do Site',cor:'var(--st)',svg:'<svg viewBox="0 0 24 24" width="12" height="12" fill="#fff"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>'}
+};
+var STATUS = {menu_unidade:'Menu: unidade',menu_departamento:'Menu: departamento',fila:'Na fila',em_atendimento:'Em atendimento',aguardando_avaliacao:'Aguardando avaliação',finalizada:'Finalizada'};
+
+// =================== Estado ===================
+var E = {eu:null,deps:[],config:{},atendentes:[],respostas:[],conversas:[],sel:null,msgs:[],canal:'',aba:'todos',anexo:null,demo:false,relatorio:null};
+var $ = function(id){return document.getElementById(id);};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function hora(d){d=new Date(d);var h=new Date();return d.toDateString()===h.toDateString()?d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('pt-BR');}
+function dataHora(d){return d?new Date(d).toLocaleString('pt-BR'):'—';}
+function aviso(t,erro){var a=$('aviso');a.textContent=t;a.className='aviso'+(erro?' erro':'');a.style.display='block';clearTimeout(aviso.t);aviso.t=setTimeout(function(){a.style.display='none';},3500);}
+function etqCanal(c){var k=CANAIS[c]||{nome:c,cor:'#999',svg:''};return '<span class="etq '+c+'">'+esc(k.nome)+'</span>';}
+function nomeDep(ch){var d=E.deps.filter(function(x){return x.chave===ch;})[0];return d?d.nome:(ch||'—');}
+function lista(v){return Array.isArray(v)?v:String(v||'').split(',').map(function(s){return s.trim();}).filter(Boolean);}
+
+// =================== API do servidor ===================
+function servidor(acao,dados){
+  return fetch('/api/acao/'+acao,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(dados||{})})
+    .then(function(r){return r.json().catch(function(){return {};}).then(function(j){
+      if(r.status===401){mostrarLogin();throw new Error(j.erro||'Faça login.');}
+      if(!r.ok)throw new Error(j.erro||('Erro '+r.status));return j.dados;});});
+}
+function api(acao,dados){return E.demo?DEMO.chamar(acao,dados||{}):servidor(acao,dados||{});}
+function mostrarLogin(){$('telaLogin').style.display='flex';setTimeout(function(){$('lEmail').focus();},50);}
+// =================== Modo demonstração ===================
+var DEMO=(function(){
+  var id=100,agora=Date.now();
+  function nid(){return 'd'+(++id);}
+  var db={
+    config:{unidades:['Lapa','Ilha'],boasVindas:'Olá! 👋 Bem-vindo(a) à ACM. Para começar, escolha a unidade:',escolhaDepartamento:'Ótimo! Agora escolha o setor com o qual deseja falar:',opcaoInvalida:'Não entendi. Responda apenas com o número de uma das opções.',fila:'Obrigado! Você está na fila e logo um atendente vai falar com você.',atendenteAssumiu:'Você agora está falando com {atendente}, do setor {departamento}.',finalizacao:'Seu atendimento foi finalizado. Obrigado pelo contato!',pesquisaAtiva:true,pesquisa:'Como você avalia este atendimento? Responda de 1 (ruim) a 5 (ótimo).',agradecimentoPesquisa:'Obrigado pela avaliação! 💙',distribuicaoAutomatica:true},
+    deps:[{_id:'dp1',chave:'secretaria',nome:'Secretaria',ordem:1,ativo:true},{_id:'dp2',chave:'financeiro',nome:'Financeiro',ordem:2,ativo:true},{_id:'dp3',chave:'esportes',nome:'Esportes',ordem:3,ativo:true},{_id:'dp4',chave:'eventos',nome:'Eventos',ordem:4,ativo:true}],
+    ats:[{_id:'at1',nome:'Ana Lima (você)',email:'ana@acm.org.br',perfil:'admin',departamentos:'secretaria,financeiro,esportes,eventos',unidades:'Lapa,Ilha',online:true,ativo:true},{_id:'at2',nome:'Carlos Mendes',email:'carlos@acm.org.br',perfil:'atendente',departamentos:'financeiro',unidades:'Lapa',online:false,ativo:true},{_id:'at3',nome:'Juliana Rocha',email:'juliana@acm.org.br',perfil:'atendente',departamentos:'esportes,eventos',unidades:'Ilha',online:true,ativo:true}],
+    resp:[{_id:'r1',atalho:'ola',texto:'Olá! Em que posso ajudar?',departamento:''},{_id:'r2',atalho:'horario',texto:'Funcionamos de segunda a sexta, das 6h às 22h, e aos sábados das 8h às 14h.',departamento:''},{_id:'r3',atalho:'boleto',texto:'Vou gerar a segunda via do seu boleto e envio aqui em instantes.',departamento:'financeiro'},{_id:'r4',atalho:'matricula',texto:'Para a matrícula precisamos de documento com foto, CPF e comprovante de residência.',departamento:'secretaria'}],
+    convs:[],msgs:[]
+  };
+  function msg(c,dir,autor,texto,anexo,min){var m={_id:nid(),conversaId:c._id,direcao:dir,autor:autor,texto:texto||'',anexoUrl:anexo?anexo.url:'',anexoTipo:anexo?anexo.tipo:'',anexoNome:anexo?anexo.nome:'',data:new Date(min!=null?agora-min*60000:Date.now())};db.msgs.push(m);c.ultimaMensagem=anexo?'📎 '+anexo.nome:(texto||'').slice(0,120);c.atualizadaEm=m.data;if(dir==='entrada')c.naoLidas=(c.naoLidas||0)+1;return m;}
+  function log(c,t){c.historico=(c.historico?c.historico+'\n':'')+new Date().toLocaleString('pt-BR')+' — '+t;msg(c,'sistema','Sistema',t);}
+  function conv(nome,canal,ext,status,uni,dep,at,min,nota){var c={_id:nid(),clienteNome:nome,canal:canal,externoId:ext,status:status,unidade:uni,departamento:dep,atendenteId:at?at._id:'',atendenteNome:at?at.nome:'',iniciadaEm:new Date(agora-min*60000),atualizadaEm:new Date(agora-min*60000),naoLidas:0,historico:'',nota:nota||null};if(status==='finalizada')c.finalizadaEm=new Date(agora-(min-15)*60000);db.convs.push(c);return c;}
+  // Dados fictícios
+  var c1=conv('Maria Souza','whatsapp','5521999990001','em_atendimento','Lapa','financeiro',db.ats[0],40);
+  msg(c1,'entrada','Maria Souza','Oi, boa tarde',null,40);msg(c1,'saida','Robô','Escolha a unidade:\n1 - Lapa\n2 - Ilha',null,40);msg(c1,'entrada','Maria Souza','1',null,39);msg(c1,'entrada','Maria Souza','2',null,38);
+  log(c1,'Cliente escolheu Lapa / Financeiro.');c1.historico='Cliente escolheu Lapa / Financeiro.\nAtendimento assumido por Ana Lima (você).';
+  msg(c1,'saida','Ana Lima (você)','Olá Maria! Como posso ajudar?',null,30);msg(c1,'entrada','Maria Souza','Preciso da segunda via do boleto de dezembro',null,3);msg(c1,'entrada','Maria Souza','',{url:'data:application/pdf;base64,JVBERi0xLjQK',tipo:'pdf',nome:'boleto-novembro.pdf'},2);
+  var c2=conv('João Pereira','facebook','fb_1001','fila','Ilha','esportes',null,12);
+  msg(c2,'entrada','João Pereira','Quais horários de natação para crianças?',null,12);msg(c2,'saida','Robô','Obrigado! Você está na fila e logo um atendente vai falar com você.',null,11);
+  var c3=conv('Fernanda Alves','instagram','ig_2002','em_atendimento','Ilha','eventos',db.ats[2],25);
+  msg(c3,'entrada','Fernanda Alves','Vocês alugam o salão para festas?',null,25);msg(c3,'saida','Juliana Rocha','Alugamos sim! Para qual data seria?',null,20);msg(c3,'entrada','Fernanda Alves','15 de janeiro',null,5);
+  var c4=conv('Visitante do site','site','visitante3003','menu_departamento','Lapa','',null,2);
+  msg(c4,'entrada','Visitante do site','Olá',null,2);msg(c4,'saida','Robô','Ótimo! Agora escolha o setor:\n1 - Secretaria\n2 - Financeiro\n3 - Esportes\n4 - Eventos',null,2);
+  var c5=conv('Roberto Dias','whatsapp','5521999990005','finalizada','Lapa','secretaria',db.ats[0],300,5);
+  msg(c5,'entrada','Roberto Dias','Quero fazer matrícula',null,300);msg(c5,'saida','Ana Lima (você)','Para a matrícula precisamos de documento com foto, CPF e comprovante de residência.',null,295);
+  var c6=conv('Patrícia Nunes','instagram','ig_2006','finalizada','Ilha','esportes',db.ats[2],1500,4);
+  msg(c6,'entrada','Patrícia Nunes','Tem vaga no vôlei?',null,1500);
+  var c7=conv('Luiz Costa','facebook','fb_1007','finalizada','Lapa','financeiro',db.ats[1],3000,3);
+  msg(c7,'entrada','Luiz Costa','Pagamento não aparece',null,3000);
+
+  function tpl(t,v){return String(t).replace(/\{(\w+)\}/g,function(_,k){return v[k]!=null?v[k]:'';});}
+  function menu(l){return l.map(function(t,i){return (i+1)+' - '+t;}).join('\n');}
+  function depsAtivos(){return db.deps.filter(function(d){return d.ativo;}).sort(function(a,b){return a.ordem-b.ordem;});}
+  function abertos(s){return ['menu_unidade','menu_departamento','fila','em_atendimento','aguardando_avaliacao'].indexOf(s)>=0;}
+  function atribuir(c,a){c.atendenteId=a._id;c.atendenteNome=a.nome;c.status='em_atendimento';log(c,'Atendimento assumido por '+a.nome+'.');msg(c,'saida','Robô',tpl(db.config.atendenteAssumiu,{atendente:a.nome,departamento:nomeDep(c.departamento)}));return c;}
+  function distribuir(c){var ats=db.ats.filter(function(a){return a.ativo&&a.online&&lista(a.departamentos).indexOf(c.departamento)>=0&&(!lista(a.unidades).length||lista(a.unidades).indexOf(c.unidade)>=0);});if(!ats.length)return null;ats.sort(function(a,b){return carga(a)-carga(b);});return atribuir(c,ats[0]);}
+  function carga(a){return db.convs.filter(function(c){return c.atendenteId===a._id&&c.status==='em_atendimento';}).length;}
+  function receber(canal,ext,nome,texto){
+    var cfg=db.config,c=db.convs.filter(function(x){return x.externoId===ext&&abertos(x.status);})[0];
+    if(!c){c=conv(nome,canal,ext,'menu_unidade','','',null,0);msg(c,'entrada',nome,texto);msg(c,'saida','Robô',cfg.boasVindas+'\n\n'+menu(cfg.unidades));return;}
+    msg(c,'entrada',nome,texto);var n=parseInt(String(texto).trim(),10);
+    if(c.status==='menu_unidade'){var u=cfg.unidades[n-1];if(!u){msg(c,'saida','Robô',cfg.opcaoInvalida+'\n\n'+menu(cfg.unidades));return;}c.unidade=u;c.status='menu_departamento';msg(c,'saida','Robô',cfg.escolhaDepartamento+'\n\n'+menu(depsAtivos().map(function(d){return d.nome;})));return;}
+    if(c.status==='menu_departamento'){var d=depsAtivos()[n-1];if(!d){msg(c,'saida','Robô',cfg.opcaoInvalida+'\n\n'+menu(depsAtivos().map(function(d){return d.nome;})));return;}c.departamento=d.chave;c.status='fila';log(c,'Cliente escolheu '+c.unidade+' / '+d.nome+'.');msg(c,'saida','Robô',cfg.fila);if(cfg.distribuicaoAutomatica)distribuir(c);return;}
+    if(c.status==='aguardando_avaliacao'){if(n>=1&&n<=5){c.nota=n;c.status='finalizada';log(c,'Avaliação recebida: '+n+'/5.');msg(c,'saida','Robô',cfg.agradecimentoPesquisa);return;}c.status='finalizada';receber(canal,ext,nome,texto);}
+  }
+  function get(id){return db.convs.filter(function(c){return c._id===id;})[0];}
+  function salvar(arr,item){if(!item._id){item._id=nid();arr.push(item);}else{for(var i=0;i<arr.length;i++)if(arr[i]._id===item._id)arr[i]=Object.assign(arr[i],item);}return item;}
+  var acoes={
+    iniciar:function(){return {eu:db.ats[0],departamentos:db.deps,config:db.config,atendentes:db.ats,respostas:db.resp};},
+    conversas:function(d){return db.convs.filter(function(c){return d.finalizadas?c.status==='finalizada':abertos(c.status);}).sort(function(a,b){return b.atualizadaEm-a.atualizadaEm;});},
+    mensagens:function(d){var c=get(d.conversaId);c.naoLidas=0;return {conversa:c,mensagens:db.msgs.filter(function(m){return m.conversaId===c._id;})};},
+    enviar:function(d){var c=get(d.conversaId),an=null;if(d.arquivo){an={url:'data:'+d.arquivo.mime+';base64,'+d.arquivo.base64,tipo:d.arquivo.tipo,nome:d.arquivo.nome};}if(!c.atendenteId)atribuir(c,db.ats[0]);var m=msg(c,'saida',db.ats[0].nome,d.texto,an);var lc=c;setTimeout(function(){if(lc.status==='em_atendimento'&&Math.random()<.5){msg(lc,'entrada',lc.clienteNome,'Obrigado! 👍');}},4000);return m;},
+    assumir:function(d){return atribuir(get(d.conversaId),db.ats[0]);},
+    transferir:function(d){var c=get(d.conversaId);c.departamento=d.departamento;c.status='fila';c.atendenteId='';c.atendenteNome='';log(c,db.ats[0].nome+' transferiu para '+nomeDep(d.departamento)+'.');msg(c,'saida','Robô','Estou transferindo você para o setor '+nomeDep(d.departamento)+'. Aguarde um instante.');if(d.atendenteId)return atribuir(c,db.ats.filter(function(a){return a._id===d.atendenteId;})[0]);return distribuir(c)||c;},
+    finalizar:function(d){var c=get(d.conversaId);c.finalizadaEm=new Date();c.status=db.config.pesquisaAtiva?'aguardando_avaliacao':'finalizada';log(c,'Atendimento finalizado por '+db.ats[0].nome+'.');msg(c,'saida','Robô',db.config.finalizacao);if(db.config.pesquisaAtiva)msg(c,'saida','Robô',db.config.pesquisa);return c;},
+    disponibilidade:function(d){db.ats[0].online=!!d.online;if(d.online)db.convs.filter(function(c){return c.status==='fila';}).forEach(distribuir);return db.ats[0];},
+    relatorio:function(f){var it=db.convs.filter(function(c){if(f.de&&new Date(c.iniciadaEm)<new Date(f.de))return false;if(f.ate&&new Date(c.iniciadaEm)>new Date(f.ate+'T23:59:59'))return false;return ['departamento','canal','unidade'].every(function(k){return !f[k]||c[k]===f[k];});});
+      function cont(k){return it.reduce(function(a,i){var v=i[k]||'—';a[v]=(a[v]||0)+1;return a;},{});}
+      var notas=it.filter(function(i){return i.nota;}),dur=it.filter(function(i){return i.finalizadaEm;}).map(function(i){return (new Date(i.finalizadaEm)-new Date(i.iniciadaEm))/60000;});
+      return {total:it.length,finalizadas:it.filter(function(i){return i.status==='finalizada'||i.status==='aguardando_avaliacao';}).length,emAberto:it.filter(function(i){return abertos(i.status)&&i.status!=='aguardando_avaliacao';}).length,notaMedia:notas.length?+(notas.reduce(function(a,i){return a+i.nota;},0)/notas.length).toFixed(2):null,duracaoMediaMin:dur.length?Math.round(dur.reduce(function(a,b){return a+b;},0)/dur.length):null,porCanal:cont('canal'),porDepartamento:cont('departamento'),porUnidade:cont('unidade'),porAtendente:cont('atendenteNome'),conversas:it};},
+    salvarConfig:function(d){Object.assign(db.config,d);return db.config;},
+    salvarAtendente:function(d){return salvar(db.ats,d);},
+    salvarDepartamento:function(d){return salvar(db.deps,d);},
+    salvarResposta:function(d){return salvar(db.resp,d);},
+    excluir:function(d){var mapa={Atendentes:db.ats,Departamentos:db.deps,Respostas:db.resp},arr=mapa[d.colecao];for(var i=0;i<arr.length;i++)if(arr[i]._id===d.id)arr.splice(i,1);return true;},
+    simular:function(d){receber(d.canal,d.ext,d.nome,d.texto);return true;}
+  };
+  return {chamar:function(a,d){return new Promise(function(ok,erro){setTimeout(function(){try{ok(JSON.parse(JSON.stringify(acoes[a](d))));}catch(e){erro(e);}},120);});}};
+})();
+
+// =================== Inicialização ===================
+var cicloAtivo=null;
+function iniciar(){
+  E.demo=location.protocol==='file:'||/[?&]demo=1/.test(location.search);
+  if(E.demo){$('tagDemo').style.display='inline-block';$('simulador').style.display='block';}
+  else $('linksUsuario').style.display='flex';
+  api('iniciar').then(function(d){
+    $('telaLogin').style.display='none';
+    E.eu=d.eu;E.deps=d.departamentos;E.config=d.config;E.atendentes=d.atendentes;E.respostas=d.respostas;
+    $('euNome').innerHTML='<b>'+esc(E.eu.nome)+'</b><br><small>'+(E.eu.perfil==='admin'?'Administrador':'Atendente')+'</small>';
+    $('euOnline').checked=!!E.eu.online;
+    document.querySelectorAll('.so-admin').forEach(function(b){b.style.display=E.eu.perfil==='admin'?'':'none';});
+    montarFiltros();montarFiltrosRelatorio();atualizarConversas();
+    if(!cicloAtivo)cicloAtivo=setInterval(ciclo,5000);
+  }).catch(function(e){if($('telaLogin').style.display!=='flex'){$('listaConversas').innerHTML='<div class="vazio">'+esc(e.message)+'</div>';}});
+}
+$('formLogin').addEventListener('submit',function(ev){
+  ev.preventDefault();$('lErro').textContent='';$('lEntrar').disabled=true;
+  fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({email:$('lEmail').value,senha:$('lSenha').value})})
+   .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.erro||'Falha no login.');});})
+   .then(function(){$('lSenha').value='';iniciar();})
+   .catch(function(e){$('lErro').textContent=e.message;}).then(function(){$('lEntrar').disabled=false;});
+});
+$('lnkSair').onclick=function(e){e.preventDefault();fetch('/api/logout',{method:'POST',credentials:'same-origin'}).then(function(){location.reload();});};
+$('lnkSenha').onclick=function(e){e.preventDefault();
+  modal('<h3>Alterar senha</h3><div class="campo"><label>Senha atual</label><input id="mAtual" type="password"></div><div class="campo"><label>Nova senha (mínimo 8 caracteres)</label><input id="mNova" type="password"></div>',function(){
+    return api('alterarSenha',{atual:$('mAtual').value,nova:$('mNova').value}).then(function(){aviso('Senha alterada.');});},'Alterar');};
+function ciclo(){if(!E.eu||$('telaLogin').style.display==='flex')return;atualizarConversas();if(E.sel)abrir(E.sel,true);}
+
+
+// =================== Lista de conversas ===================
+function montarFiltros(){
+  var h='<button class="filtro ativo" data-c="">Todos</button>';
+  Object.keys(CANAIS).forEach(function(k){h+='<button class="filtro" data-c="'+k+'"><span class="avatar" style="width:16px;height:16px;background:'+CANAIS[k].cor+'">'+CANAIS[k].svg+'</span>'+CANAIS[k].nome+'</button>';});
+  $('filtrosCanal').innerHTML=h;
+}
+$('filtrosCanal').addEventListener('click',function(e){var b=e.target.closest('.filtro');if(!b)return;E.canal=b.dataset.c;document.querySelectorAll('.filtro').forEach(function(x){x.classList.toggle('ativo',x===b);});desenharLista();});
+$('abasStatus').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;E.aba=b.dataset.s;document.querySelectorAll('#abasStatus button').forEach(function(x){x.classList.toggle('ativo',x===b);});atualizarConversas();});
+$('busca').addEventListener('input',desenharLista);
+function atualizarConversas(){api('conversas',{finalizadas:E.aba==='finalizadas'}).then(function(l){E.conversas=l;desenharLista();}).catch(function(e){aviso(e.message,true);});}
+function desenharLista(){
+  var b=$('busca').value.toLowerCase();
+  var l=E.conversas.filter(function(c){
+    if(E.canal&&c.canal!==E.canal)return false;
+    if(E.aba==='minhas'&&c.atendenteId!==E.eu._id)return false;
+    if(E.aba==='fila'&&c.status!=='fila')return false;
+    if(b&&(c.clienteNome+' '+(c.ultimaMensagem||'')).toLowerCase().indexOf(b)<0)return false;
+    return true;
+  });
+  if(!l.length){$('listaConversas').innerHTML='<div class="vazio">Nenhuma conversa.</div>';return;}
+  $('listaConversas').innerHTML=l.map(function(c){var k=CANAIS[c.canal]||{};
+    return '<div class="conv'+(c._id===E.sel?' sel':'')+'" data-id="'+c._id+'"><div class="avatar" style="background:#64748b">'+esc((c.clienteNome||'?')[0].toUpperCase())+'<span class="ic" style="background:'+k.cor+'">'+(k.svg||'')+'</span></div>'+
+    '<div class="conv-info"><div class="conv-l1"><b>'+esc(c.clienteNome)+'</b><small>'+hora(c.atualizadaEm)+'</small></div><div class="conv-msg">'+esc(c.ultimaMensagem||'')+'</div>'+
+    etqCanal(c.canal)+'<span class="etq st">'+esc(STATUS[c.status]||c.status)+'</span>'+(c.departamento?'<span class="etq st">'+esc(nomeDep(c.departamento))+'</span>':'')+(c.naoLidas?' <span class="badge">'+c.naoLidas+'</span>':'')+'</div></div>';}).join('');
+}
+$('listaConversas').addEventListener('click',function(e){var d=e.target.closest('.conv');if(d)abrir(d.dataset.id);});
+
+// =================== Conversa aberta ===================
+function abrir(id,silencioso){
+  var trocou=E.sel!==id;E.sel=id;
+  api('mensagens',{conversaId:id}).then(function(r){
+    if(E.sel!==id)return;
+    var c=r.conversa,area=$('mensagens'),noFim=area.scrollHeight-area.scrollTop-area.clientHeight<60;
+    if(silencioso&&!trocou&&r.mensagens.length===E.msgs.length&&c.status===(E.conv||{}).status)return;
+    E.conv=c;E.msgs=r.mensagens;
+    $('chatTopo').style.display='flex';$('compor').style.display=c.status==='finalizada'?'none':'block';
+    $('cNome').textContent=c.clienteNome;$('cEtqs').innerHTML=etqCanal(c.canal)+'<span class="etq st">'+esc(STATUS[c.status])+'</span>';
+    $('bAssumir').style.display=c.atendenteId===E.eu._id||c.status==='finalizada'?'none':'';
+    $('bFinalizar').disabled=$('bTransferir').disabled=c.status==='finalizada'||c.status==='aguardando_avaliacao';
+    area.innerHTML=r.mensagens.map(desenharMsg).join('')||'<div class="vazio">Sem mensagens.</div>';
+    if(trocou||noFim)area.scrollTop=area.scrollHeight;
+    desenharInfo(c);if(trocou)desenharLista();
+  }).catch(function(e){aviso(e.message,true);});
+}
+function desenharMsg(m){
+  var an='';
+  if(m.anexoUrl||m.anexoNome){var u=esc(m.anexoUrl);
+    if(m.anexoTipo==='imagem')an='<img src="'+u+'" alt="">';
+    else if(m.anexoTipo==='video')an='<video src="'+u+'" controls></video>';
+    else if(m.anexoTipo==='audio')an='<audio src="'+u+'" controls></audio>';
+    an+='<a href="'+u+'" target="_blank" rel="noopener" download="'+esc(m.anexoNome)+'">📎 '+esc(m.anexoNome||'anexo')+'</a>'+(m.texto?'\n':'');}
+  return '<div class="msg '+m.direcao+'">'+an+esc(m.texto)+'<small>'+(m.direcao!=='sistema'?esc(m.autor)+' · ':'')+hora(m.data)+'</small></div>';
+}
+function desenharInfo(c){
+  var k=CANAIS[c.canal]||{};
+  $('info').innerHTML='<h3>'+esc(c.clienteNome)+'</h3><dl>'+
+   '<dt>Canal</dt><dd>'+etqCanal(c.canal)+'</dd><dt>Contato</dt><dd>'+esc(c.externoId)+'</dd>'+
+   '<dt>Status</dt><dd>'+esc(STATUS[c.status])+'</dd><dt>Unidade</dt><dd>'+esc(c.unidade||'—')+'</dd>'+
+   '<dt>Departamento</dt><dd>'+esc(nomeDep(c.departamento))+'</dd><dt>Responsável</dt><dd>'+esc(c.atendenteNome||'—')+'</dd>'+
+   '<dt>Início</dt><dd>'+dataHora(c.iniciadaEm)+'</dd>'+(c.finalizadaEm?'<dt>Finalização</dt><dd>'+dataHora(c.finalizadaEm)+'</dd>':'')+
+   (c.nota?'<dt>Avaliação</dt><dd>'+'★'.repeat(c.nota)+'☆'.repeat(5-c.nota)+'</dd>':'')+
+   '<dt>Histórico</dt><dd><div class="historico">'+esc(c.historico||'Sem registros.')+'</div></dd></dl>';
+}
+$('bAssumir').onclick=function(){api('assumir',{conversaId:E.sel}).then(function(){aviso('Conversa assumida.');abrir(E.sel);atualizarConversas();}).catch(function(e){aviso(e.message,true);});};
+$('bFinalizar').onclick=function(){
+  modal('<h3>Finalizar atendimento?</h3><p>'+(E.config.pesquisaAtiva?'O cliente receberá a mensagem de finalização e a pesquisa de satisfação.':'O cliente receberá a mensagem de finalização.')+'</p>',function(){
+    return api('finalizar',{conversaId:E.sel}).then(function(){aviso('Atendimento finalizado.');abrir(E.sel);atualizarConversas();});},'Finalizar');
+};
+$('bTransferir').onclick=function(){
+  var ops=E.deps.filter(function(d){return d.ativo;}).map(function(d){return '<option value="'+esc(d.chave)+'">'+esc(d.nome)+'</option>';}).join('');
+  modal('<h3>Transferir conversa</h3><div class="campo"><label>Departamento</label><select id="mDep">'+ops+'</select></div><div class="campo"><label>Atendente (opcional)</label><select id="mAt"></select></div>',function(){
+    return api('transferir',{conversaId:E.sel,departamento:$('mDep').value,atendenteId:$('mAt').value}).then(function(){aviso('Conversa transferida.');abrir(E.sel);atualizarConversas();});},'Transferir');
+  function ats(){var dep=$('mDep').value;$('mAt').innerHTML='<option value="">Distribuição automática</option>'+E.atendentes.filter(function(a){return a.ativo&&lista(a.departamentos).indexOf(dep)>=0;}).map(function(a){return '<option value="'+a._id+'">'+esc(a.nome)+(a.online?' 🟢':' ⚪')+'</option>';}).join('');}
+  $('mDep').onchange=ats;ats();
+};
+
+// =================== Compor mensagem ===================
+var txt=$('texto'),sug=$('sugestoes'),sugSel=0,sugLista=[];
+function enviar(){
+  var t=txt.value.trim();if(!t&&!E.anexo)return;
+  var b=$('bEnviar');b.disabled=true;
+  api('enviar',{conversaId:E.sel,texto:t,arquivo:E.anexo}).then(function(){txt.value='';limparAnexo();abrir(E.sel);atualizarConversas();})
+   .catch(function(e){aviso('Não foi possível enviar: '+e.message,true);}).then(function(){b.disabled=false;});
+}
+$('bEnviar').onclick=enviar;
+txt.addEventListener('keydown',function(e){
+  if(sug.style.display==='block'){
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();sugSel=(sugSel+(e.key==='ArrowDown'?1:-1)+sugLista.length)%sugLista.length;desenharSug();return;}
+    if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();usarSug(sugSel);return;}
+    if(e.key==='Escape'){sug.style.display='none';return;}
+  }
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();enviar();}
+});
+txt.addEventListener('input',function(){
+  var v=txt.value;if(v.charAt(0)!=='/'||v.indexOf(' ')>=0){sug.style.display='none';return;}
+  var q=v.slice(1).toLowerCase(),dep=E.conv&&E.conv.departamento;
+  sugLista=E.respostas.filter(function(r){return r.atalho.toLowerCase().indexOf(q)===0&&(!r.departamento||r.departamento===dep);});
+  sugSel=0;desenharSug();
+});
+function desenharSug(){if(!sugLista.length){sug.style.display='none';return;}sug.innerHTML=sugLista.map(function(r,i){return '<div data-i="'+i+'" class="'+(i===sugSel?'sel':'')+'"><b>/'+esc(r.atalho)+'</b> — '+esc(r.texto.slice(0,80))+'</div>';}).join('');sug.style.display='block';}
+function usarSug(i){var r=sugLista[i];if(!r)return;txt.value=r.texto.replace(/\{cliente\}/g,E.conv?E.conv.clienteNome:'');sug.style.display='none';txt.focus();}
+sug.addEventListener('mousedown',function(e){var d=e.target.closest('[data-i]');if(d){e.preventDefault();usarSug(+d.dataset.i);}});
+// Anexos
+$('bAnexo').onclick=function(){$('arquivo').click();};
+$('arquivo').onchange=function(){
+  var f=this.files[0];this.value='';if(!f)return;
+  if(f.size>3*1024*1024){aviso('O arquivo tem '+(f.size/1048576).toFixed(1)+' MB. O limite é 3 MB.',true);return;}
+  var r=new FileReader();r.onload=function(){var mime=f.type||'application/octet-stream';
+    E.anexo={nome:f.name,mime:mime,base64:String(r.result).split(',')[1],tipo:mime.indexOf('image/')===0?'imagem':mime.indexOf('audio/')===0?'audio':mime.indexOf('video/')===0?'video':mime==='application/pdf'?'pdf':'documento'};
+    $('anexoNome').textContent='📎 '+f.name+' ('+Math.ceil(f.size/1024)+' KB)';$('anexoPrev').style.display='flex';};
+  r.readAsDataURL(f);
+};
+function limparAnexo(){E.anexo=null;$('anexoPrev').style.display='none';}
+$('anexoRemover').onclick=function(e){e.preventDefault();limparAnexo();};
+$('euOnline').onchange=function(){api('disponibilidade',{online:this.checked}).then(function(){aviso('Disponibilidade atualizada.');atualizarConversas();}).catch(function(e){aviso(e.message,true);});};
+// Simulador (somente demonstração)
+$('simEnviar').onclick=function(){var t=$('simTexto').value.trim();if(!t)return;var nome=$('simNome').value||'Cliente';
+  api('simular',{canal:$('simCanal').value,ext:$('simCanal').value+'_'+nome.toLowerCase().replace(/\W+/g,''),nome:nome,texto:t}).then(function(){$('simTexto').value='';atualizarConversas();if(E.sel)abrir(E.sel,true);});};
+$('simTexto').addEventListener('keydown',function(e){if(e.key==='Enter')$('simEnviar').click();});
+
+// =================== Navegação ===================
+$('menu').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
+  document.querySelectorAll('#menu button').forEach(function(x){x.classList.toggle('ativo',x===b);});
+  document.querySelectorAll('.pagina').forEach(function(p){p.classList.toggle('visivel',p.id==='p-'+b.dataset.p);});
+  if(b.dataset.p==='relatorios')gerarRelatorio();if(b.dataset.p==='automacoes')carregarAutomacoes();if(b.dataset.p==='usuarios')desenharUsuarios();});
+
+// =================== Relatórios ===================
+function montarFiltrosRelatorio(){
+  $('rDep').innerHTML='<option value="">Todos</option>'+E.deps.map(function(d){return '<option value="'+esc(d.chave)+'">'+esc(d.nome)+'</option>';}).join('');
+  $('rCanal').innerHTML='<option value="">Todos</option>'+Object.keys(CANAIS).map(function(k){return '<option value="'+k+'">'+CANAIS[k].nome+'</option>';}).join('');
+  $('rUni').innerHTML='<option value="">Todas</option>'+(E.config.unidades||[]).map(function(u){return '<option>'+esc(u)+'</option>';}).join('');
+  var h=new Date(),i=new Date(h.getTime()-29*864e5);$('rDe').value=i.toISOString().slice(0,10);$('rAte').value=h.toISOString().slice(0,10);
+}
+$('rGerar').onclick=gerarRelatorio;
+function gerarRelatorio(){
+  $('rSaida').innerHTML='<div class="vazio">Gerando…</div>';
+  api('relatorio',{de:$('rDe').value,ate:$('rAte').value,departamento:$('rDep').value,canal:$('rCanal').value,unidade:$('rUni').value}).then(function(r){
+    E.relatorio=r;
+    function tabela(titulo,obj,rot){var tot=Object.keys(obj).reduce(function(a,k){return a+obj[k];},0)||1;
+      return '<div class="bloco"><h3>'+titulo+'</h3><table><tbody>'+Object.keys(obj).sort(function(a,b){return obj[b]-obj[a];}).map(function(k){return '<tr><td style="width:40%">'+esc(rot?rot(k):k)+'</td><td><div class="barra" style="width:'+Math.max(4,obj[k]/tot*100)+'%"></div></td><td style="width:60px;text-align:right">'+obj[k]+'</td></tr>';}).join('')+'</tbody></table></div>';}
+    $('rSaida').innerHTML='<div class="cards">'+
+      card(r.total,'Conversas no período')+card(r.finalizadas,'Finalizadas')+card(r.emAberto,'Em aberto')+
+      card(r.notaMedia!=null?r.notaMedia+' / 5':'—','Satisfação média')+card(r.duracaoMediaMin!=null?r.duracaoMediaMin+' min':'—','Duração média')+'</div>'+
+      '<div class="duas">'+tabela('Por canal',r.porCanal,function(k){return (CANAIS[k]||{}).nome||k;})+tabela('Por departamento',r.porDepartamento,nomeDep)+
+      tabela('Por unidade',r.porUnidade)+tabela('Por atendente',r.porAtendente)+'</div>'+
+      '<div class="bloco"><h3>Conversas</h3><table><thead><tr><th>Início</th><th>Cliente</th><th>Canal</th><th>Unidade</th><th>Departamento</th><th>Atendente</th><th>Status</th><th>Nota</th></tr></thead><tbody>'+
+      r.conversas.map(function(c){return '<tr><td>'+dataHora(c.iniciadaEm)+'</td><td>'+esc(c.clienteNome)+'</td><td>'+etqCanal(c.canal)+'</td><td>'+esc(c.unidade||'—')+'</td><td>'+esc(nomeDep(c.departamento))+'</td><td>'+esc(c.atendenteNome||'—')+'</td><td>'+esc(STATUS[c.status])+'</td><td>'+(c.nota||'—')+'</td></tr>';}).join('')+'</tbody></table></div>';
+  }).catch(function(e){$('rSaida').innerHTML='<div class="vazio">'+esc(e.message)+'</div>';});
+}
+function card(n,r){return '<div class="card"><div class="num">'+esc(n)+'</div><div class="rot">'+esc(r)+'</div></div>';}
+$('rCsv').onclick=function(){
+  if(!E.relatorio)return aviso('Gere o relatório primeiro.',true);
+  var cab=['Início','Fim','Cliente','Canal','Contato','Unidade','Departamento','Atendente','Status','Nota'];
+  var linhas=E.relatorio.conversas.map(function(c){return [dataHora(c.iniciadaEm),c.finalizadaEm?dataHora(c.finalizadaEm):'',c.clienteNome,(CANAIS[c.canal]||{}).nome,c.externoId,c.unidade,nomeDep(c.departamento),c.atendenteNome,STATUS[c.status],c.nota||''];});
+  var csv='﻿'+[cab].concat(linhas).map(function(l){return l.map(function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"';}).join(';');}).join('\r\n');
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='relatorio-atendimento.csv';a.click();
+};
+
+// =================== Automações ===================
+var CAMPOS={aBoasVindas:'boasVindas',aEscolhaDep:'escolhaDepartamento',aInvalida:'opcaoInvalida',aFila:'fila',aAssumiu:'atendenteAssumiu',aFinal:'finalizacao',aPesq:'pesquisa',aPesqObg:'agradecimentoPesquisa'};
+function carregarAutomacoes(){
+  Object.keys(CAMPOS).forEach(function(id){$(id).value=E.config[CAMPOS[id]]||'';});
+  $('aUnidades').value=(E.config.unidades||[]).join('\n');$('aDistrib').checked=!!E.config.distribuicaoAutomatica;$('aPesqAtiva').checked=!!E.config.pesquisaAtiva;
+  desenharRespostas();
+}
+$('aSalvar').onclick=function(){
+  var o={unidades:$('aUnidades').value.split('\n').map(function(s){return s.trim();}).filter(Boolean),distribuicaoAutomatica:$('aDistrib').checked,pesquisaAtiva:$('aPesqAtiva').checked};
+  if(!o.unidades.length)return aviso('Informe ao menos uma unidade.',true);
+  Object.keys(CAMPOS).forEach(function(id){o[CAMPOS[id]]=$(id).value;});
+  api('salvarConfig',o).then(function(c){E.config=c;montarFiltrosRelatorio();aviso('Automações salvas.');}).catch(function(e){aviso(e.message,true);});
+};
+function desenharRespostas(){
+  $('tRespostas').innerHTML=E.respostas.map(function(r){return '<tr><td><b>/'+esc(r.atalho)+'</b></td><td>'+esc(r.texto)+'</td><td>'+esc(r.departamento?nomeDep(r.departamento):'Todos')+'</td><td style="white-space:nowrap"><button class="btn" data-ed="'+r._id+'">Editar</button> <button class="btn perigo" data-ex="'+r._id+'">Excluir</button></td></tr>';}).join('')||'<tr><td colspan="4">Nenhuma resposta cadastrada.</td></tr>';
+}
+$('aNovaResp').onclick=function(){formResposta({});};
+$('tRespostas').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
+  if(b.dataset.ed)formResposta(E.respostas.filter(function(r){return r._id===b.dataset.ed;})[0]);
+  if(b.dataset.ex)excluir('Respostas',b.dataset.ex,function(){E.respostas=E.respostas.filter(function(r){return r._id!==b.dataset.ex;});desenharRespostas();});});
+function formResposta(r){
+  modal('<h3>'+(r._id?'Editar':'Nova')+' resposta rápida</h3><div class="campo"><label>Atalho (sem a barra)</label><input id="mAt" value="'+esc(r.atalho||'')+'"></div><div class="campo"><label>Texto ({cliente} = nome do cliente)</label><textarea id="mTx" rows="4">'+esc(r.texto||'')+'</textarea></div><div class="campo"><label>Departamento</label><select id="mDp"><option value="">Todos</option>'+E.deps.map(function(d){return '<option value="'+esc(d.chave)+'"'+(d.chave===r.departamento?' selected':'')+'>'+esc(d.nome)+'</option>';}).join('')+'</select></div>',function(){
+    var item=Object.assign({},r,{atalho:$('mAt').value.replace(/^\//,'').trim(),texto:$('mTx').value.trim(),departamento:$('mDp').value});
+    if(!item.atalho||!item.texto)return Promise.reject(new Error('Preencha atalho e texto.'));
+    return api('salvarResposta',item).then(function(s){E.respostas=E.respostas.filter(function(x){return x._id!==s._id;}).concat([s]);desenharRespostas();aviso('Resposta salva.');});});
+}
+
+// =================== Usuários e departamentos ===================
+function desenharUsuarios(){
+  $('tAtendentes').innerHTML=E.atendentes.map(function(a){return '<tr><td><b>'+esc(a.nome)+'</b></td><td>'+esc(a.email)+'</td><td>'+(a.perfil==='admin'?'Administrador':'Atendente')+'</td><td>'+lista(a.departamentos).map(nomeDep).map(esc).join(', ')+'</td><td>'+esc(lista(a.unidades).join(', ')||'Todas')+'</td><td>'+(a.ativo?(a.online?'🟢 Online':'⚪ Offline'):'⛔ Inativo')+'</td><td style="white-space:nowrap"><button class="btn" data-ed="'+a._id+'">Editar</button> <button class="btn perigo" data-ex="'+a._id+'">Excluir</button></td></tr>';}).join('');
+  $('tDeps').innerHTML=E.deps.slice().sort(function(a,b){return a.ordem-b.ordem;}).map(function(d){return '<tr><td>'+esc(d.ordem)+'</td><td><b>'+esc(d.nome)+'</b></td><td>'+esc(d.chave)+'</td><td>'+(d.ativo?'Sim':'Não')+'</td><td style="white-space:nowrap"><button class="btn" data-ed="'+d._id+'">Editar</button> <button class="btn perigo" data-ex="'+d._id+'">Excluir</button></td></tr>';}).join('');
+}
+$('uNovo').onclick=function(){formAtendente({ativo:true,perfil:'atendente'});};
+$('dNovo').onclick=function(){formDep({ativo:true,ordem:E.deps.length+1});};
+$('tAtendentes').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
+  if(b.dataset.ed)formAtendente(E.atendentes.filter(function(a){return a._id===b.dataset.ed;})[0]);
+  if(b.dataset.ex){if(b.dataset.ex===E.eu._id)return aviso('Você não pode excluir o seu próprio usuário.',true);excluir('Atendentes',b.dataset.ex,function(){E.atendentes=E.atendentes.filter(function(a){return a._id!==b.dataset.ex;});desenharUsuarios();});}});
+$('tDeps').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
+  if(b.dataset.ed)formDep(E.deps.filter(function(d){return d._id===b.dataset.ed;})[0]);
+  if(b.dataset.ex)excluir('Departamentos',b.dataset.ex,function(){E.deps=E.deps.filter(function(d){return d._id!==b.dataset.ex;});desenharUsuarios();montarFiltrosRelatorio();});});
+function formAtendente(a){
+  var deps=lista(a.departamentos),unis=lista(a.unidades);
+  modal('<h3>'+(a._id?'Editar':'Novo')+' atendente</h3>'+
+    '<div class="campo"><label>Nome</label><input id="mNome" value="'+esc(a.nome||'')+'"></div>'+
+    '<div class="campo"><label>E-mail de login no site</label><input id="mEmail" type="email" value="'+esc(a.email||'')+'"></div>'+
+    '<div class="campo"><label>'+(a._id?'Nova senha (deixe em branco para manter)':'Senha inicial (mínimo 8 caracteres)')+'</label><input id="mSenha" type="password" autocomplete="new-password"></div>'+
+    '<div class="campo"><label>Perfil</label><select id="mPerfil"><option value="atendente">Atendente</option><option value="admin"'+(a.perfil==='admin'?' selected':'')+'>Administrador</option></select></div>'+
+    '<div class="campo"><label>Departamentos</label>'+E.deps.map(function(d){return '<label class="check"><input type="checkbox" class="mDep" value="'+esc(d.chave)+'"'+(deps.indexOf(d.chave)>=0?' checked':'')+'>'+esc(d.nome)+'</label>';}).join('')+'</div>'+
+    '<div class="campo"><label>Unidades (nenhuma marcada = todas)</label>'+(E.config.unidades||[]).map(function(u){return '<label class="check"><input type="checkbox" class="mUni" value="'+esc(u)+'"'+(unis.indexOf(u)>=0?' checked':'')+'>'+esc(u)+'</label>';}).join('')+'</div>'+
+    '<label class="check"><input type="checkbox" id="mAtivo"'+(a.ativo?' checked':'')+'> Ativo</label>',function(){
+    var marc=function(cl){return [].slice.call(document.querySelectorAll('.'+cl+':checked')).map(function(i){return i.value;}).join(',');};
+    var item=Object.assign({},a,{nome:$('mNome').value.trim(),email:$('mEmail').value.trim().toLowerCase(),perfil:$('mPerfil').value,departamentos:marc('mDep'),unidades:marc('mUni'),ativo:$('mAtivo').checked,senha:$('mSenha').value});
+    if(!item.nome||!/^\S+@\S+\.\S+$/.test(item.email))return Promise.reject(new Error('Informe nome e e-mail válido.'));
+    if(item.online==null)item.online=false;
+    if(!item._id&&item.senha.length<8)return Promise.reject(new Error('Defina uma senha inicial com ao menos 8 caracteres.'));
+    return api('salvarAtendente',item).then(function(s){E.atendentes=E.atendentes.filter(function(x){return x._id!==s._id;}).concat([s]);desenharUsuarios();aviso('Atendente salvo.');});});
+}
+function formDep(d){
+  modal('<h3>'+(d._id?'Editar':'Novo')+' departamento</h3><div class="campo"><label>Nome</label><input id="mNome" value="'+esc(d.nome||'')+'"></div><div class="campo"><label>Chave (sem espaços, ex.: financeiro)</label><input id="mChave" value="'+esc(d.chave||'')+'"'+(d._id?' disabled':'')+'></div><div class="campo"><label>Ordem no menu</label><input id="mOrdem" type="number" value="'+esc(d.ordem||1)+'"></div><label class="check"><input type="checkbox" id="mAtivo"'+(d.ativo?' checked':'')+'> Ativo (aparece no menu do cliente)</label>',function(){
+    var nome=$('mNome').value.trim(),chave=($('mChave').value||nome).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+    if(!nome)return Promise.reject(new Error('Informe o nome.'));
+    if(!d._id&&E.deps.some(function(x){return x.chave===chave;}))return Promise.reject(new Error('Já existe um departamento com essa chave.'));
+    return api('salvarDepartamento',Object.assign({},d,{nome:nome,chave:chave,ordem:+$('mOrdem').value||1,ativo:$('mAtivo').checked})).then(function(s){E.deps=E.deps.filter(function(x){return x._id!==s._id;}).concat([s]);desenharUsuarios();montarFiltrosRelatorio();aviso('Departamento salvo.');});});
+}
+function excluir(colecao,id,depois){modal('<h3>Confirmar exclusão</h3><p>Esta ação não pode ser desfeita.</p>',function(){return api('excluir',{colecao:colecao,id:id}).then(function(){depois();aviso('Excluído.');});},'Excluir');}
+
+// =================== Modal ===================
+function modal(html,confirmar,rotulo){
+  $('modal').innerHTML=html+'<div class="acoes"><button class="btn" id="mCanc">Cancelar</button><button class="btn prim" id="mOk">'+(rotulo||'Salvar')+'</button></div>';
+  $('fundoModal').style.display='flex';
+  $('mCanc').onclick=fechar;
+  $('mOk').onclick=function(){var b=this;b.disabled=true;Promise.resolve().then(confirmar).then(fechar).catch(function(e){aviso(e.message,true);b.disabled=false;});};
+}
+function fechar(){$('fundoModal').style.display='none';}
+$('fundoModal').addEventListener('click',function(e){if(e.target===this)fechar();});
+
+iniciar();
+})();
+</script>
+</body>
+</html>
