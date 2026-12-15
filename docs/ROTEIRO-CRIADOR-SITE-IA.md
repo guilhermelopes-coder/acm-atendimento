@@ -2,7 +2,7 @@
 
 Este roteiro tem **dois prompts prontos para copiar e colar**:
 
-- **Prompt A — Criador de sites com IA** (qualquer construtor de sites com IA). Monta o site institucional; o Chat do Site da ACM entra colando uma linha com o `widget.js` (ver README).
+- **Prompt A — Criador de sites com IA** (qualquer construtor de sites com IA). Monta o site institucional, com botões que levam o visitante ao WhatsApp, Facebook e Instagram da ACM.
 - **Prompt B — Ferramentas de IA que geram código** (Lovable, Bolt, v0, Claude etc.). Descreve o sistema inteiro na versão atual (GitHub + Railway + PostgreSQL). Use o código deste repositório como referência.
 
 ---
@@ -20,17 +20,13 @@ Páginas:
 1. Início — apresentação da ACM, atividades (esportes, educação, eventos), as duas unidades com endereço e horário, e um botão "Fale conosco" que abre o chat.
 2. Unidades — uma seção para Lapa e outra para Ilha, com mapa, telefone/WhatsApp e horário de funcionamento.
 3. Fale Conosco — formulário de contato e links para WhatsApp, Facebook e Instagram.
-4. Política de Privacidade — texto explicando que as mensagens recebidas por WhatsApp, Facebook, Instagram e chat do site são armazenadas para fins de atendimento e relatórios internos, e como solicitar exclusão dos dados (exigência da Meta e da LGPD).
+4. Política de Privacidade — texto explicando que as mensagens recebidas por WhatsApp, Facebook e Instagram são armazenadas para fins de atendimento e relatórios internos, e como solicitar exclusão dos dados (exigência da Meta e da LGPD).
 5. Área da equipe — um link discreto no rodapé "Área da equipe" apontando para o painel de atendimento (endereço do Railway).
 
 Recursos:
-- Deixe um espaço para um código personalizado no fim de todas as páginas (o chat de atendimento será colado ali).
+- Botão flutuante de WhatsApp em todas as páginas, que abre a conversa com a ACM.
 - Rodapé com redes sociais (WhatsApp, Facebook, Instagram), endereço das duas unidades e link para a Política de Privacidade.
 ```
-
-**Depois que a IA terminar**, cole esta linha no fim de todas as páginas (área de "código personalizado" do construtor):
-
-`<script src="https://SEU-ENDERECO.up.railway.app/widget.js" defer></script>`
 
 ---
 
@@ -46,7 +42,6 @@ CANAIS (com etiqueta colorida e logo em cada conversa):
 - WhatsApp (verde #25D366) — WhatsApp Cloud API, webhook GET/POST em /webhooks/whatsapp
 - Facebook Messenger (azul #1877F2) — Graph API, webhook /webhooks/meta (object = "page")
 - Instagram Direct (rosa #E1306C) — Graph API, mesmo webhook (object = "instagram")
-- Chat do Site (azul-claro #38BDF8) — widget.js colável em qualquer site, que envia por POST /api/site/enviar e busca respostas por GET /api/site/mensagens (CORS liberado)
 Tokens em variáveis de ambiente: WHATSAPP_TOKEN, WHATSAPP_PHONE_ID, META_PAGE_TOKEN, WEBHOOK_VERIFY_TOKEN, META_APP_SECRET (validação x-hub-signature-256).
 
 TABELAS: atendentes (nome, email único, senha_hash scrypt, perfil admin|supervisor|atendente, departamentos text[], unidades text[], online, ativo), departamentos (chave, nome, unidade, ativo) — cada unidade tem os seus próprios departamentos, clientes (canal, externo_id, nome, telefone), conversas (cliente, canal, status, unidade, fila_desde (quando entrou na fila), departamento, atendente, datas de início/atualização/fim, nota, não lidas, última mensagem, histórico), mensagens (conversa, direção entrada|saida|sistema, autor, texto, anexo), anexos (token público, nome, mime, bytea até 3 MB), respostas (atalho, texto, departamento), configuracoes (chave, valor jsonb).
@@ -61,6 +56,7 @@ Opção inválida repete o menu. Toda ação vira linha no histórico e mensagem
 
 PAINEL (login por e-mail e senha; tema verde #14532d/#15803d com o logotipo da ACM no menu lateral e na tela de login). Atendente só vê conversas das unidades dos seus departamentos; administrador vê todas e filtra por unidade:
 - Atendimento: lista com busca, filtros em botões com logo de cada canal, abas Todos/Minhas/Fila/Finalizadas, não lidas; chat com anexos (PDF, documentos, áudio, imagem, vídeo — até 3 MB), respostas rápidas com "/"; Assumir, Transferir, Finalizar; painel lateral com Canal, Contato, Status, Unidade, Departamento, Responsável, Início/Fim, Avaliação e Histórico. Atualização a cada 5 s. Interruptor "Disponível para atender".
+- Sininho 🔔 (admin e supervisor): no topo do menu, com número e som, avisa clientes esperando mais que o limite configurado em Automações (padrão 30 min) — na fila sem atendente, ou em atendimento com a última mensagem do cliente sem resposta; supervisor vê só as suas unidades; clicar abre a conversa. Atualiza a cada 15 s.
 - Relatórios (admin e supervisor): no topo, quadro "Aguardando atendimento — últimas 24 horas" (conversas na fila agora: total, espera média, maior espera, quantas passaram de 24 h, tabela por ordem de espera com clique para abrir); filtros de período, departamento, canal e unidade; cartões (total, finalizadas, em aberto, satisfação média, duração média); quebras por canal, departamento, unidade e atendente; exportar CSV.
 - Automações (só admin): mensagens automáticas, unidades, distribuição automática, pesquisa; respostas rápidas.
 - Usuários (só admin): atendentes com senha, perfil, departamentos e unidades; departamentos sempre em ordem alfabética, numerados nessa ordem no menu do cliente.

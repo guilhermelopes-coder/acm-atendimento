@@ -9,7 +9,7 @@
 <style>
 :root{
   --azul:#14532d;--azul2:#15803d;--fundo:#f3f5f9;--card:#fff;--borda:#e3e7ee;--texto:#1d2433;--suave:#6b7489;
-  --wa:#25D366;--fb:#1877F2;--ig:#E1306C;--st:#38BDF8;--ok:#16a34a;--alerta:#f59e0b;--erro:#dc2626;
+  --wa:#25D366;--fb:#1877F2;--ig:#E1306C;--ok:#16a34a;--alerta:#f59e0b;--erro:#dc2626;
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--texto);background:var(--fundo);font-size:14px}
@@ -22,6 +22,21 @@ textarea{resize:vertical}
 .marca{display:flex;align-items:center;gap:10px;padding:18px 16px;border-bottom:1px solid rgba(255,255,255,.12)}
 .marca .logo{width:46px;height:58px;border-radius:10px;background:#fff;padding:4px;flex-shrink:0}.marca .logo img,.login .logo img{width:100%;height:100%;object-fit:contain;display:block}
 .marca b{display:block;font-size:15px}.marca small{opacity:.75}
+.sino{margin-left:auto;position:relative;background:rgba(255,255,255,.1);border:0;color:#fff;width:40px;height:40px;border-radius:50%;font-size:19px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.sino:hover{background:rgba(255,255,255,.2)}
+.sino .bolha{position:absolute;top:-3px;right:-3px;background:var(--erro);color:#fff;font-size:11px;font-weight:700;min-width:19px;height:19px;border-radius:10px;padding:0 5px;display:none;align-items:center;justify-content:center;border:2px solid var(--azul)}
+.sino.ativo .bolha{display:flex}
+.sino.tocando{animation:balanca 1s ease-in-out 3}
+@keyframes balanca{0%,100%{transform:rotate(0)}15%{transform:rotate(18deg)}30%{transform:rotate(-16deg)}45%{transform:rotate(12deg)}60%{transform:rotate(-8deg)}75%{transform:rotate(4deg)}}
+.painel-alertas{position:fixed;top:72px;left:16px;width:380px;max-width:calc(100vw - 32px);max-height:70vh;overflow:auto;background:#fff;color:var(--texto);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.25);z-index:60;display:none}
+.painel-alertas.visivel{display:block}
+.painel-alertas h4{margin:0;padding:14px 16px 4px;font-size:15px}
+.painel-alertas .sub{padding:0 16px 10px;color:var(--suave);font-size:12px;border-bottom:1px solid var(--borda)}
+.alerta-item{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--borda);padding:10px 16px;cursor:pointer}
+.alerta-item:hover{background:#f0faf3}
+.alerta-item .t{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.alerta-item .t span{color:var(--erro);white-space:nowrap}
+.alerta-item small{color:var(--suave);display:block;margin-top:3px}
 .menu{padding:10px 8px;flex:1}
 .menu button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;color:#dbe6ff;padding:10px 12px;border-radius:8px;text-align:left}
 .menu button:hover{background:rgba(255,255,255,.08)}
@@ -56,7 +71,7 @@ h2{margin:0 0 16px;font-size:20px}h3{margin:0 0 10px;font-size:16px}
 .conv-msg{color:var(--suave);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 5px}
 .etq{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:2px 8px;border-radius:99px;font-weight:600;margin-right:4px}
 .etq.whatsapp{background:#dcfce7;color:#15803d}.etq.facebook{background:#dbeafe;color:#1d4ed8}
-.etq.instagram{background:#fce7f3;color:#be185d}.etq.site{background:#e0f2fe;color:#0369a1}
+.etq.instagram{background:#fce7f3;color:#be185d}
 .etq.st{background:#eef0f4;color:#475066}
 .badge{background:var(--erro);color:#fff;border-radius:99px;font-size:11px;padding:1px 7px;font-weight:700}
 .chat{flex:1;display:flex;flex-direction:column;min-width:0}
@@ -129,7 +144,8 @@ th{background:#f7f9fc;font-size:12px;color:var(--suave)}
 <body>
 <div class="app">
   <aside class="lateral">
-    <div class="marca"><div class="logo"><img src="img/logo-acm.png" alt="ACM"></div><div><b>ACM Atendimento</b><small>Multicanal</small></div></div>
+    <div class="marca"><div class="logo"><img src="img/logo-acm.png" alt="ACM"></div><div><b>ACM Atendimento</b><small>Multicanal</small></div><button class="sino" id="sino" title="Clientes esperando" style="display:none">🔔<span class="bolha" id="sinoNum">0</span></button></div>
+    <div class="painel-alertas" id="painelAlertas"></div>
     <nav class="menu" id="menu">
       <button data-p="atendimento" class="ativo">💬 Atendimento</button>
       <button data-p="relatorios" class="so-gestao">📊 Relatórios</button>
@@ -160,7 +176,7 @@ th{background:#f7f9fc;font-size:12px;color:var(--suave)}
         <div id="simulador" class="simulador" style="display:none">
           <b>Simular cliente (demonstração)</b>
           <div class="linha">
-            <select id="simCanal" style="width:120px"><option value="whatsapp">WhatsApp</option><option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="site">Chat do Site</option></select>
+            <select id="simCanal" style="width:120px"><option value="whatsapp">WhatsApp</option><option value="facebook">Facebook</option><option value="instagram">Instagram</option></select>
             <input id="simNome" placeholder="Nome" value="Maria Souza">
           </div>
           <div class="linha"><input id="simTexto" placeholder="Mensagem do cliente (ex.: Oi, 1, 2…)"><button class="btn prim" id="simEnviar">Enviar</button></div>
@@ -217,6 +233,7 @@ th{background:#f7f9fc;font-size:12px;color:var(--suave)}
         <div class="campo"><label>Mensagem de fila</label><textarea id="aFila" rows="2"></textarea></div>
         <div class="campo"><label>Atendente assumiu ({atendente}, {departamento})</label><textarea id="aAssumiu" rows="2"></textarea></div>
         <label class="check"><input type="checkbox" id="aDistrib"> Distribuir automaticamente para atendente disponível</label>
+        <div class="campo" style="margin-top:10px"><label>🔔 Alertar supervisores quando o cliente esperar mais de (minutos)</label><input id="aAlertaMin" type="number" min="1" max="1440" style="width:120px"></div>
       </div>
       <div class="bloco">
         <h3>Finalização e pesquisa</h3>
@@ -266,7 +283,6 @@ var CANAIS = {
   whatsapp:{nome:'WhatsApp',cor:'var(--wa)',svg:'<svg viewBox="0 0 24 24" width="12" height="12" fill="#fff"><path d="M12 2a10 10 0 0 0-8.6 15l-1.4 5 5.2-1.4A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.2-.8-2.7-1.1-4.4-3.9-4.5-4.1-.1-.2-1.1-1.4-1.1-2.7 0-1.3.7-1.9.9-2.2.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.6 2.1 1.1 1 2 1.3 2.3 1.4.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.2.1.6-.1 1.2z"/></svg>'},
   facebook:{nome:'Facebook',cor:'var(--fb)',svg:'<svg viewBox="0 0 24 24" width="12" height="12" fill="#fff"><path d="M12 2C6.5 2 2 6.1 2 11.2c0 2.9 1.4 5.5 3.7 7.2V22l3.4-1.9c.9.3 1.9.4 2.9.4 5.5 0 10-4.1 10-9.2S17.5 2 12 2zm1 12.4-2.5-2.7-5 2.7 5.5-5.8 2.6 2.7 4.9-2.7-5.5 5.8z"/></svg>'},
   instagram:{nome:'Instagram',cor:'var(--ig)',svg:'<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#fff" stroke-width="2.4"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="#fff"/></svg>'},
-  site:{nome:'Chat do Site',cor:'var(--st)',svg:'<svg viewBox="0 0 24 24" width="12" height="12" fill="#fff"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>'}
 };
 var PERFIS={admin:'Administrador',supervisor:'Supervisor(a)',atendente:'Atendente'};
 function gestor(){return E.eu&&(E.eu.perfil==='admin'||E.eu.perfil==='supervisor');}
@@ -280,7 +296,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function hora(d){d=new Date(d);var h=new Date();return d.toDateString()===h.toDateString()?d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('pt-BR');}
 function dataHora(d){return d?new Date(d).toLocaleString('pt-BR'):'—';}
 function aviso(t,erro){var a=$('aviso');a.textContent=t;a.className='aviso'+(erro?' erro':'');a.style.display='block';clearTimeout(aviso.t);aviso.t=setTimeout(function(){a.style.display='none';},3500);}
-function etqCanal(c){var k=CANAIS[c]||{nome:c,cor:'#999',svg:''};return '<span class="etq '+c+'">'+esc(k.nome)+'</span>';}
+function etqCanal(c){var k=CANAIS[c]||{nome:c==='site'?'Chat do Site (desativado)':c,cor:'#999',svg:''};return '<span class="etq '+c+'">'+esc(k.nome)+'</span>';}
 var ALFA=new Intl.Collator('pt-BR',{sensitivity:'base',numeric:true});
 function slugJs(t){return String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');}
 // Departamentos agrupados por unidade (ordem das unidades configuradas) e, dentro de cada uma, em ordem alfabética.
@@ -306,9 +322,9 @@ var DEMO=(function(){
   var id=100,agora=Date.now();
   function nid(){return 'd'+(++id);}
   var db={
-    config:{unidades:['Lapa','Ilha'],boasVindas:'Olá! 👋 Bem-vindo(a) à ACM. Para começar, escolha a unidade:',escolhaDepartamento:'Ótimo! Agora escolha o setor com o qual deseja falar:',opcaoInvalida:'Não entendi. Responda apenas com o número de uma das opções.',fila:'Obrigado! Você está na fila e logo um atendente vai falar com você.',atendenteAssumiu:'Você agora está falando com {atendente}, do setor {departamento}.',finalizacao:'Seu atendimento foi finalizado. Obrigado pelo contato!',pesquisaAtiva:true,pesquisa:'Como você avalia este atendimento? Responda de 1 (ruim) a 5 (ótimo).',agradecimentoPesquisa:'Obrigado pela avaliação! 💙',distribuicaoAutomatica:true},
+    config:{unidades:['Lapa','Ilha'],boasVindas:'Olá! 👋 Bem-vindo(a) à ACM. Para começar, escolha a unidade:',escolhaDepartamento:'Ótimo! Agora escolha o setor com o qual deseja falar:',opcaoInvalida:'Não entendi. Responda apenas com o número de uma das opções.',fila:'Obrigado! Você está na fila e logo um atendente vai falar com você.',atendenteAssumiu:'Você agora está falando com {atendente}, do setor {departamento}.',finalizacao:'Seu atendimento foi finalizado. Obrigado pelo contato!',pesquisaAtiva:true,pesquisa:'Como você avalia este atendimento? Responda de 1 (ruim) a 5 (ótimo).',agradecimentoPesquisa:'Obrigado pela avaliação! 💙',distribuicaoAutomatica:true,alertaEsperaMin:30},
     deps:(function(){var l=[],i=0;['Lapa','Ilha'].forEach(function(u){[['secretaria','Secretaria'],['financeiro','Financeiro'],['esportes','Esportes'],['eventos','Eventos']].forEach(function(p){l.push({_id:'dp'+(++i),chave:u.toLowerCase()+'-'+p[0],nome:p[1],unidade:u,ativo:true});});});l.push({_id:'dp9',chave:'ilha-natacao',nome:'Natação',unidade:'Ilha',ativo:true});return l;})(),
-    ats:[{_id:'at1',nome:'Ana Lima (você)',email:'ana@acm.org.br',perfil:'admin',departamentos:'lapa-secretaria,lapa-financeiro,lapa-esportes,lapa-eventos,ilha-secretaria,ilha-financeiro,ilha-esportes,ilha-eventos,ilha-natacao',unidades:'Lapa,Ilha',online:true,ativo:true},{_id:'at2',nome:'Carlos Mendes',email:'carlos@acm.org.br',perfil:'atendente',departamentos:'lapa-financeiro,lapa-secretaria',unidades:'Lapa',online:false,ativo:true},{_id:'at4',nome:'Renata Alves',email:'renata@acm.org.br',perfil:'supervisor',departamentos:'lapa-secretaria,lapa-financeiro,lapa-esportes,lapa-eventos',unidades:'Lapa',online:true,ativo:true},{_id:'at3',nome:'Juliana Rocha',email:'juliana@acm.org.br',perfil:'atendente',departamentos:'ilha-esportes,ilha-eventos,ilha-natacao',unidades:'Ilha',online:true,ativo:true}],
+    ats:[{_id:'at1',nome:'Ana Lima (você)',email:'ana@acm.org.br',perfil:'admin',departamentos:'lapa-secretaria,lapa-financeiro,lapa-esportes,lapa-eventos,ilha-secretaria,ilha-financeiro,ilha-esportes,ilha-eventos,ilha-natacao',unidades:'Lapa,Ilha',online:true,ativo:true},{_id:'at2',nome:'Carlos Mendes',email:'carlos@acm.org.br',perfil:'atendente',departamentos:'lapa-financeiro,lapa-secretaria',unidades:'Lapa',online:false,ativo:true},{_id:'at3',nome:'Juliana Rocha',email:'juliana@acm.org.br',perfil:'atendente',departamentos:'ilha-esportes,ilha-eventos,ilha-natacao',unidades:'Ilha',online:true,ativo:true},{_id:'at4',nome:'Renata Alves',email:'renata@acm.org.br',perfil:'supervisor',departamentos:'lapa-secretaria,lapa-financeiro,lapa-esportes,lapa-eventos',unidades:'Lapa',online:true,ativo:true}],
     resp:[{_id:'r1',atalho:'ola',texto:'Olá! Em que posso ajudar?',departamento:''},{_id:'r2',atalho:'horario',texto:'Funcionamos de segunda a sexta, das 6h às 22h, e aos sábados das 8h às 14h.',departamento:''},{_id:'r3',atalho:'boleto',texto:'Vou gerar a segunda via do seu boleto e envio aqui em instantes.',departamento:'lapa-financeiro'},{_id:'r4',atalho:'matricula',texto:'Para a matrícula precisamos de documento com foto, CPF e comprovante de residência.',departamento:'lapa-secretaria'}],
     convs:[],msgs:[]
   };
@@ -324,10 +340,12 @@ var DEMO=(function(){
   var c8=conv('Beatriz Ramos','whatsapp','5521999990008','fila','Lapa','lapa-secretaria',null,95);c8.filaDesde=new Date(agora-93*60000);msg(c8,'entrada','Beatriz Ramos','Gostaria de saber sobre a colônia de férias',null,95);
   var c9=conv('Marcos Teixeira','instagram','ig_2009','fila','Lapa','lapa-financeiro',null,1600);c9.filaDesde=new Date(agora-1590*60000);msg(c9,'entrada','Marcos Teixeira','Ainda aguardo retorno sobre o reembolso',null,1590);
   msg(c2,'entrada','João Pereira','Quais horários de natação para crianças?',null,12);msg(c2,'saida','Robô','Obrigado! Você está na fila e logo um atendente vai falar com você.',null,11);
+  var c10=conv('Sérgio Lima','whatsapp','5521999990010','em_atendimento','Lapa','lapa-financeiro',db.ats[1],60);
+  msg(c10,'entrada','Sérgio Lima','Bom dia, preciso cancelar o plano',null,60);msg(c10,'saida','Carlos Mendes','Bom dia, Sérgio! Vou verificar.',null,55);msg(c10,'entrada','Sérgio Lima','Conseguiu ver? Estou aguardando.',null,42);
   var c3=conv('Fernanda Alves','instagram','ig_2002','em_atendimento','Ilha','ilha-eventos',db.ats[2],25);
   msg(c3,'entrada','Fernanda Alves','Vocês alugam o salão para festas?',null,25);msg(c3,'saida','Juliana Rocha','Alugamos sim! Para qual data seria?',null,20);msg(c3,'entrada','Fernanda Alves','15 de janeiro',null,5);
-  var c4=conv('Visitante do site','site','visitante3003','menu_departamento','Lapa','',null,2);
-  msg(c4,'entrada','Visitante do site','Olá',null,2);msg(c4,'saida','Robô','Ótimo! Agora escolha o setor:\n1 - Esportes\n2 - Eventos\n3 - Financeiro\n4 - Secretaria',null,2);
+  var c4=conv('Visitante WhatsApp','whatsapp','5521999990004','menu_departamento','Lapa','',null,2);
+  msg(c4,'entrada','Visitante WhatsApp','Olá',null,2);msg(c4,'saida','Robô','Ótimo! Agora escolha o setor:\n1 - Esportes\n2 - Eventos\n3 - Financeiro\n4 - Secretaria',null,2);
   var c5=conv('Roberto Dias','whatsapp','5521999990005','finalizada','Lapa','lapa-secretaria',db.ats[0],300,5);
   msg(c5,'entrada','Roberto Dias','Quero fazer matrícula',null,300);msg(c5,'saida','Ana Lima (você)','Para a matrícula precisamos de documento com foto, CPF e comprovante de residência.',null,295);
   var c6=conv('Patrícia Nunes','instagram','ig_2006','finalizada','Ilha','ilha-esportes',db.ats[2],1500,4);
@@ -372,6 +390,12 @@ var DEMO=(function(){
     salvarDepartamento:function(d){salvar(db.deps,d);return ordenarDeps(db.deps);},
     salvarResposta:function(d){return salvar(db.resp,d);},
     excluir:function(d){var mapa={Atendentes:db.ats,Departamentos:db.deps,Respostas:db.resp},arr=mapa[d.colecao];for(var i=0;i<arr.length;i++)if(arr[i]._id===d.id)arr.splice(i,1);return true;},
+    alertas:function(){var lim=db.config.alertaEsperaMin||30,ag=Date.now(),l=[];
+      db.convs.forEach(function(c){var desde=null;
+        if(c.status==='fila')desde=c.filaDesde||c.atualizadaEm;
+        else if(c.status==='em_atendimento'){var ms=db.msgs.filter(function(m){return m.conversaId===c._id&&m.direcao!=='sistema';});var u=ms[ms.length-1];if(u&&u.direcao==='entrada')desde=u.data;}
+        if(desde&&ag-new Date(desde)>lim*60000){var x=Object.assign({},c);x.esperandoDesde=desde;x.esperaMin=Math.round((ag-new Date(desde))/60000);x.motivo=c.status==='fila'?'fila':'sem_resposta';l.push(x);}});
+      return {limiteMin:lim,conversas:l.sort(function(a,b){return b.esperaMin-a.esperaMin;})};},
     simular:function(d){receber(d.canal,d.ext,d.nome,d.texto);return true;}
   };
   return {chamar:function(a,d){return new Promise(function(ok,erro){setTimeout(function(){try{ok(JSON.parse(JSON.stringify(acoes[a](d))));}catch(e){erro(e);}},120);});}};
@@ -392,6 +416,7 @@ function iniciar(){
     document.querySelectorAll('.so-gestao').forEach(function(b){b.style.display=gestor()?'':'none';});
     var fu=$('filtroUni');fu.innerHTML='<option value="">Todas as unidades</option>'+E.minhasUnidades.map(function(u){return '<option>'+esc(u)+'</option>';}).join('');fu.style.display=E.minhasUnidades.length>1?'':'none';
     montarFiltros();montarFiltrosRelatorio();atualizarConversas();
+    atualizarAlertas();
     if(!cicloAtivo)cicloAtivo=setInterval(ciclo,5000);
   }).catch(function(e){if($('telaLogin').style.display!=='flex'){$('listaConversas').innerHTML='<div class="vazio">'+esc(e.message)+'</div>';}});
 }
@@ -406,7 +431,56 @@ $('lnkSair').onclick=function(e){e.preventDefault();fetch('/api/logout',{method:
 $('lnkSenha').onclick=function(e){e.preventDefault();
   modal('<h3>Alterar senha</h3><div class="campo"><label>Senha atual</label><input id="mAtual" type="password"></div><div class="campo"><label>Nova senha (mínimo 8 caracteres)</label><input id="mNova" type="password"></div>',function(){
     return api('alterarSenha',{atual:$('mAtual').value,nova:$('mNova').value}).then(function(){aviso('Senha alterada.');});},'Alterar');};
-function ciclo(){if(!E.eu||$('telaLogin').style.display==='flex')return;atualizarConversas();if(E.sel)abrir(E.sel,true);}
+function ciclo(){if(!E.eu||$('telaLogin').style.display==='flex')return;atualizarConversas();if(E.sel)abrir(E.sel,true);
+  E.voltas=(E.voltas||0)+1;if(E.voltas%3===0)atualizarAlertas();}
+
+// =================== Sininho do supervisor ===================
+// Avisa supervisores e administradores quando um cliente espera além do limite (padrão 30 min).
+E.alertas=[];E.alertasVistos=null;
+function atualizarAlertas(){
+  if(!gestor()){$('sino').style.display='none';return;}
+  $('sino').style.display='flex';
+  api('alertas').then(function(r){
+    var l=r.conversas||[];E.alertas=l;E.alertaLimite=r.limiteMin;
+    var ids=l.map(function(c){return String(c._id);});
+    var novos=E.alertasVistos?ids.filter(function(i){return E.alertasVistos.indexOf(i)<0;}):[];
+    E.alertasVistos=ids;
+    $('sinoNum').textContent=l.length>99?'99+':l.length;
+    $('sino').classList.toggle('ativo',l.length>0);
+    $('sino').title=l.length?l.length+' cliente(s) esperando há mais de '+r.limiteMin+' min':'Nenhum cliente esperando há mais de '+r.limiteMin+' min';
+    document.title=(l.length?'('+l.length+') ':'')+'ACM Atendimento';
+    if(novos.length){tocarSino();}
+    if($('painelAlertas').classList.contains('visivel'))desenharAlertas();
+  }).catch(function(){});
+}
+function tocarSino(){
+  var s=$('sino');s.classList.remove('tocando');void s.offsetWidth;s.classList.add('tocando');
+  try{var ctx=E.audio||(E.audio=new (window.AudioContext||window.webkitAudioContext)());
+    [0,0.18].forEach(function(t){var o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=t?660:880;
+      g.gain.setValueAtTime(0.0001,ctx.currentTime+t);g.gain.exponentialRampToValueAtTime(0.25,ctx.currentTime+t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+t+0.35);
+      o.connect(g);g.connect(ctx.destination);o.start(ctx.currentTime+t);o.stop(ctx.currentTime+t+0.4);});}catch(e){}
+}
+function desenharAlertas(){
+  var l=E.alertas,lim=E.alertaLimite||30;
+  $('painelAlertas').innerHTML='<h4>🔔 Clientes esperando</h4><div class="sub">Há mais de '+lim+' minutos sem atendimento ou sem resposta. Clique para abrir.</div>'+
+    (l.length?l.map(function(c){
+      var oque=c.motivo==='fila'?'Na fila, sem atendente':'Sem resposta de '+esc(c.atendenteNome||'atendente');
+      return '<button class="alerta-item" data-id="'+c._id+'"><div class="t">'+esc(c.clienteNome)+'<span>'+minEsp(c.esperaMin)+'</span></div><small>'+oque+'</small><small>'+etqCanal(c.canal)+' '+esc(nomeDep(c.departamento)||c.unidade||'')+'</small></button>';
+    }).join(''):'<div class="vazio" style="padding:18px">Ninguém esperando além de '+lim+' min. 👍</div>');
+}
+$('sino').onclick=function(e){e.stopPropagation();var p=$('painelAlertas');
+  if(E.audio&&E.audio.state==='suspended')E.audio.resume();
+  if(!E.audio){try{E.audio=new (window.AudioContext||window.webkitAudioContext)();}catch(x){}}
+  if(p.classList.contains('visivel')){p.classList.remove('visivel');return;}
+  desenharAlertas();p.classList.add('visivel');
+  var r=this.getBoundingClientRect();p.style.top=(r.bottom+8)+'px';p.style.left=Math.max(16,Math.min(r.left,window.innerWidth-p.offsetWidth-16))+'px';};
+document.addEventListener('click',function(e){var p=$('painelAlertas');if(!p.classList.contains('visivel'))return;
+  var it=e.target.closest('.alerta-item');
+  if(it){var id=isNaN(+it.dataset.id)?it.dataset.id:+it.dataset.id;p.classList.remove('visivel');
+    document.querySelector('#menu [data-p=atendimento]').click();E.aba='todos';
+    document.querySelectorAll('#abasStatus button').forEach(function(x){x.classList.toggle('ativo',x.dataset.s==='todos');});
+    atualizarConversas();abrir(id);return;}
+  if(!p.contains(e.target))p.classList.remove('visivel');});
 
 
 // =================== Lista de conversas ===================
@@ -593,11 +667,11 @@ $('rCsv').onclick=function(){
 var CAMPOS={aBoasVindas:'boasVindas',aEscolhaDep:'escolhaDepartamento',aInvalida:'opcaoInvalida',aFila:'fila',aAssumiu:'atendenteAssumiu',aFinal:'finalizacao',aPesq:'pesquisa',aPesqObg:'agradecimentoPesquisa'};
 function carregarAutomacoes(){
   Object.keys(CAMPOS).forEach(function(id){$(id).value=E.config[CAMPOS[id]]||'';});
-  $('aUnidades').value=(E.config.unidades||[]).join('\n');$('aDistrib').checked=!!E.config.distribuicaoAutomatica;$('aPesqAtiva').checked=!!E.config.pesquisaAtiva;
+  $('aUnidades').value=(E.config.unidades||[]).join('\n');$('aDistrib').checked=!!E.config.distribuicaoAutomatica;$('aPesqAtiva').checked=!!E.config.pesquisaAtiva;$('aAlertaMin').value=E.config.alertaEsperaMin||30;
   desenharRespostas();
 }
 $('aSalvar').onclick=function(){
-  var o={unidades:$('aUnidades').value.split('\n').map(function(s){return s.trim();}).filter(Boolean),distribuicaoAutomatica:$('aDistrib').checked,pesquisaAtiva:$('aPesqAtiva').checked};
+  var o={unidades:$('aUnidades').value.split('\n').map(function(s){return s.trim();}).filter(Boolean),distribuicaoAutomatica:$('aDistrib').checked,pesquisaAtiva:$('aPesqAtiva').checked,alertaEsperaMin:Math.max(1,Math.min(1440,parseInt($('aAlertaMin').value,10)||30))};
   if(!o.unidades.length)return aviso('Informe ao menos uma unidade.',true);
   Object.keys(CAMPOS).forEach(function(id){o[CAMPOS[id]]=$(id).value;});
   api('salvarConfig',o).then(function(c){E.config=c;montarFiltrosRelatorio();aviso('Automações salvas.');}).catch(function(e){aviso(e.message,true);});
@@ -633,7 +707,7 @@ function formAtendente(a){
   var deps=lista(a.departamentos);
   modal('<h3>'+(a._id?'Editar':'Novo')+' atendente</h3>'+
     '<div class="campo"><label>Nome</label><input id="mNome" value="'+esc(a.nome||'')+'"></div>'+
-    '<div class="campo"><label>E-mail de login no site</label><input id="mEmail" type="email" value="'+esc(a.email||'')+'"></div>'+
+    '<div class="campo"><label>E-mail de login</label><input id="mEmail" type="email" value="'+esc(a.email||'')+'"></div>'+
     '<div class="campo"><label>'+(a._id?'Nova senha (deixe em branco para manter)':'Senha inicial (mínimo 8 caracteres)')+'</label><input id="mSenha" type="password" autocomplete="new-password"></div>'+
     '<div class="campo"><label>Perfil</label><select id="mPerfil"><option value="atendente">Atendente</option><option value="supervisor"'+(a.perfil==='supervisor'?' selected':'')+'>Supervisor(a) — acompanha os atendimentos das suas unidades, troca o atendente e vê relatórios</option><option value="admin"'+(a.perfil==='admin'?' selected':'')+'>Administrador — acesso total</option></select></div>'+
     '<div class="campo"><label>Departamentos que atende (a unidade do atendente vem daqui)</label>'+gruposDeps(false).map(function(g){return '<div style="font-weight:600;margin:8px 0 4px">'+esc(g.u)+'</div>'+g.deps.map(function(d){return '<label class="check"><input type="checkbox" class="mDep" value="'+esc(d.chave)+'"'+(deps.indexOf(d.chave)>=0?' checked':'')+'>'+esc(d.nome)+'</label>';}).join('');}).join('')+'</div>'+

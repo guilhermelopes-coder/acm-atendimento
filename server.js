@@ -147,6 +147,12 @@ const ACOES = {
     return { ...eu, online: !!d.online };
   },
 
+  async alertas(d, eu) {
+    if (!gestor(eu)) return { limiteMin: 0, conversas: [] };
+    const unis = eu.perfil === 'admin' ? null : await unidadesDe(eu);
+    return core.alertasEspera(unis);
+  },
+
   async relatorio(d, eu) {
     if (!gestor(eu)) throw erroHttp(403, 'Os relatórios são para supervisores e administradores.');
     const unis = await unidadesDe(eu);
@@ -315,42 +321,6 @@ app.post('/webhooks/meta', async (req, res) => {
       }
     }
   } catch (e) { console.error('[webhook meta]', e); }
-});
-
-// ---------------- Chat do Site (widget público, pode ser colado no Wix ou qualquer site) ----------------
-app.use('/api/site', (req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  if (req.method === 'OPTIONS') return res.sendStatus(204);
-  next();
-});
-const envioSite = new Map(); // limite: 20 mensagens/minuto por visitante
-const idVisitante = v => /^[A-Za-z0-9_-]{8,64}$/.test(String(v || '')) ? String(v) : null;
-
-app.post('/api/site/enviar', async (req, res) => {
-  const visitante = idVisitante((req.body || {}).visitante);
-  const texto = String((req.body || {}).texto || '').trim().slice(0, 2000);
-  if (!visitante || !texto) return res.status(400).json({ erro: 'Dados inválidos.' });
-  const agora = Date.now(), t = (envioSite.get(visitante) || []).filter(x => agora - x < 60000);
-  if (t.length >= 20) return res.status(429).json({ erro: 'Muitas mensagens. Aguarde um instante.' });
-  t.push(agora); envioSite.set(visitante, t);
-  try {
-    const nome = String(req.body.nome || '').trim().slice(0, 80) || 'Visitante do site';
-    await core.receberMensagem({ canal: 'site', externoId: visitante, nome, texto });
-    res.json({ ok: true });
-  } catch (e) { console.error('[site]', e); res.status(500).json({ erro: 'Erro ao enviar.' }); }
-});
-
-app.get('/api/site/mensagens', async (req, res) => {
-  const visitante = idVisitante(req.query.visitante);
-  if (!visitante) return res.status(400).json({ erro: 'Visitante inválido.' });
-  const depois = Number(req.query.depois) || 0;
-  const msgs = await varios(`SELECT m.id, m.direcao, m.autor, m.texto, m.anexo_url AS "anexoUrl", m.anexo_nome AS "anexoNome", m.data
-    FROM mensagens m JOIN conversas c ON c.id = m.conversa_id
-    WHERE c.canal = 'site' AND c.externo_id = $1 AND m.direcao <> 'sistema' AND m.id > $2
-    ORDER BY m.id LIMIT 200`, [visitante, depois]);
-  res.json({ mensagens: msgs });
 });
 
 // ---------------- Arquivos do painel ----------------

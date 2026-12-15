@@ -84,12 +84,10 @@ async function enviarMeta(destino, texto, anexo) {
   return postJson(url, { recipient: { id: destino }, messaging_type: 'RESPONSE', message: { text: texto } });
 }
 
-// canal: whatsapp | facebook | instagram | site
-// O "Chat do Site" não precisa de envio: o widget do visitante busca as respostas no servidor.
+// canal: whatsapp | facebook | instagram
 async function enviarParaCanal(canal, destino, texto, anexo) {
   if (canal === 'whatsapp') return enviarWhatsApp(destino, texto, anexo);
   if (canal === 'facebook' || canal === 'instagram') return enviarMeta(destino, texto, anexo);
-  if (canal === 'site') return {};
   throw new Error('Canal desconhecido: ' + canal);
 }
 

@@ -12,6 +12,8 @@ async function req(metodo, caminho, corpo) {
 const acao = (a, d) => req('POST', '/api/acao/' + a, d || {});
 const wa = (from, nome, texto) => req('POST', '/webhooks/whatsapp', { entry: [{ changes: [{ value: { contacts: [{ wa_id: from, profile: { name: nome } }], messages: [{ from, id: 'm' + Math.random(), type: 'text', text: { body: texto } }] } }] }] });
 const espera = ms => new Promise(r => setTimeout(r, ms));
+// Com DATABASE_URL o teste "envelhece" conversas para conferir o sininho (sem esperar 30 minutos).
+const banco = process.env.DATABASE_URL ? new (require('pg').Pool)({ connectionString: process.env.DATABASE_URL }) : null;
 
 (async () => {
   const v = await req('GET', '/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=' + process.env.WEBHOOK_VERIFY_TOKEN + '&hub.challenge=123');
@@ -55,11 +57,9 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
   c = (await acao('mensagens', { conversaId: c._id })).j.dados.conversa;
   ok(c.status === 'finalizada' && c.nota === 5, 'pesquisa de satisfação registrada');
 
-  // Chat do site
-  const vis = 'teste' + Date.now();
-  await req('POST', '/api/site/enviar', { visitante: vis, nome: 'Visitante', texto: 'Olá' });
-  const sm = await req('GET', '/api/site/mensagens?visitante=' + vis);
-  ok(sm.j.mensagens.length === 2 && sm.j.mensagens[1].texto.includes('Lapa'), 'chat do site recebe o menu');
+  // Chat do site foi removido
+  ok((await req('POST', '/api/site/enviar', { visitante: 'teste12345', texto: 'Olá' })).status === 404, 'chat do site desativado');
+  ok((await req('GET', '/widget.js')).status === 404, 'widget do site removido');
 
   // Administração
   const novo = await acao('salvarAtendente', { nome: 'Carlos Teste', email: 'carlos' + Date.now() + '@acm.test', perfil: 'atendente', departamentos: 'lapa-financeiro', ativo: true, senha: 'senha12345' });
@@ -69,7 +69,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
   ok(rr.status === 200, 'salvar resposta rápida');
   ok((await acao('excluir', { colecao: 'Respostas', id: rr.j.dados._id })).status === 200, 'excluir resposta rápida');
   const rel = await acao('relatorio', { de: '2000-01-01', ate: '2100-01-01' });
-  ok(rel.status === 200 && rel.j.dados.total >= 2 && rel.j.dados.notaMedia, 'relatório');
+  ok(rel.status === 200 && rel.j.dados.total >= 1 && rel.j.dados.notaMedia, 'relatório');
   ok(rel.j.dados.aguardando && typeof rel.j.dados.aguardando.maisDe24h === 'number', 'relatório tem o quadro aguardando atendimento');
 
   // Departamento novo só na Ilha
@@ -108,10 +108,17 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
   await wa(tel3, 'Paula Fila', '3'); await espera(400);
   let cf = (await acao('conversas')).j.dados.find(x => x.externoId === tel3);
   ok(cf.status === 'fila' && cf.filaDesde, 'conversa na fila guarda o horário de entrada');
+  ok(!(await acao('alertas')).j.dados.conversas.some(x => x._id === cf._id), 'sininho não avisa antes de 30 min');
+  if (banco) await banco.query("UPDATE conversas SET fila_desde = now() - interval '31 minutes' WHERE id = $1 OR (status = 'fila' AND unidade = 'Ilha')", [cf._id]);
   cookie = '';
   await req('POST', '/api/login', { email: sup.j.dados.email, senha: 'senha12345' });
   const listaSup = (await acao('conversas')).j.dados;
   ok(listaSup.some(x => x._id === cf._id) && !listaSup.some(x => x.unidade === 'Ilha'), 'supervisor vê os atendimentos da Lapa e não os da Ilha');
+  if (banco) {
+    const al = (await acao('alertas')).j.dados;
+    ok(al.limiteMin === 30 && al.conversas.some(x => x._id === cf._id && x.motivo === 'fila' && x.esperaMin >= 31), 'sininho do supervisor avisa cliente na fila há mais de 30 min');
+    ok(!al.conversas.some(x => x.unidade === 'Ilha'), 'sininho do supervisor só mostra a sua unidade');
+  }
   const relSup = await acao('relatorio', { de: '2000-01-01', ate: '2100-01-01' });
   const ag = relSup.j.dados && relSup.j.dados.aguardando;
   ok(relSup.status === 200 && ag && ag.conversas.some(x => x._id === cf._id && x.esperaMin >= 0) && ag.total >= 1, 'relatório do supervisor traz o quadro aguardando 24 h');
@@ -124,6 +131,13 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
   ok(msTroca.conversa.filaDesde == null && JSON.stringify(msTroca).includes('transferiu o atendimento de Carlos Teste para Bia Teste'), 'troca de atendente registrada no histórico');
   ok((await acao('transferir', { conversaId: cf._id, departamento: 'lapa-financeiro', atendenteId: bia.j.dados._id })).status >= 400, 'recusa trocar para o mesmo atendente');
   ok((await acao('transferir', { conversaId: cf._id, departamento: 'ilha-natacao', atendenteId: novo.j.dados._id })).status === 403, 'supervisor não escolhe atendente em departamento de outra unidade');
+  if (banco) {
+    ok(!(await acao('alertas')).j.dados.conversas.some(x => x._id === cf._id), 'sininho limpa quando o atendente assume');
+    await wa(tel3, 'Paula Fila', 'Alguém aí?'); await espera(300);
+    await banco.query("UPDATE mensagens SET data = now() - interval '35 minutes' WHERE id = (SELECT max(id) FROM mensagens WHERE conversa_id = $1)", [cf._id]);
+    const al2 = (await acao('alertas')).j.dados.conversas.find(x => x._id === cf._id);
+    ok(al2 && al2.motivo === 'sem_resposta' && al2.atendenteNome === 'Bia Teste', 'sininho avisa cliente sem resposta do atendente há mais de 30 min');
+  }
   ok((await acao('salvarConfig', { fila: 'x' })).status === 403, 'supervisor não acessa as automações');
   ok((await acao('salvarAtendente', { nome: 'X', email: 'x@x.test', perfil: 'admin' })).status === 403, 'supervisor não cadastra usuários');
 
@@ -131,6 +145,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
   cookie = '';
   await req('POST', '/api/login', { email: novo.j.dados.email, senha: 'senha12345' });
   ok((await acao('relatorio', {})).status === 403, 'atendente comum não acessa o relatório');
+  ok((await acao('alertas')).j.dados.conversas.length === 0, 'atendente comum não recebe o sininho');
   ok((await acao('transferir', { conversaId: cf._id, departamento: 'lapa-financeiro', atendenteId: novo.j.dados._id })).status === 403, 'atendente comum não escolhe o atendente na transferência');
   cookie = cookieAdmin;
   await acao('finalizar', { conversaId: cf._id });
@@ -140,5 +155,6 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
   await acao('excluir', { colecao: 'Atendentes', id: novo.j.dados._id });
 
   console.log(falhas ? `\n${falhas} falha(s).` : '\nTodos os testes passaram.');
+  if (banco) await banco.end();
   process.exit(falhas ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

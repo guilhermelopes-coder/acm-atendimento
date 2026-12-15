@@ -1,6 +1,6 @@
 # ACM Atendimento
 
-Painel de atendimento multicanal da ACM (unidades **Lapa** e **Ilha**), com **WhatsApp**, **Facebook Messenger**, **Instagram Direct** e **Chat do Site**.
+Painel de atendimento multicanal da ACM (unidades **Lapa** e **Ilha**), com **WhatsApp**, **Facebook Messenger**, e **Instagram Direct**.
 Roda em **Node.js + PostgreSQL**, hospedado no **Railway** e com o código no **GitHub**.
 
 ## Funcionalidades
@@ -18,8 +18,8 @@ Roda em **Node.js + PostgreSQL**, hospedado no **Railway** e com o código no **
   | Atendente | das suas unidades | só para departamento (distribuição automática) | não | não |
 - Relatórios com filtros (período, departamento, canal e unidade) e exportação em CSV
 - Quadro **"Aguardando atendimento — últimas 24 horas"** no topo do relatório: quantas conversas estão na fila agora, espera média, maior espera, quantas passaram de 24 h e a lista por ordem de espera (clique para abrir a conversa)
+- **Sininho 🔔 para supervisores e administradores**: avisa (com som e o número no ícone) quando um cliente espera mais de **30 minutos** — na fila sem atendente, ou já em atendimento mas sem resposta do atendente. Mostra só as unidades do supervisor; clique no aviso para abrir a conversa. O limite em minutos pode ser mudado em **Automações**.
 - Administração: automações, respostas rápidas, atendentes (login e senha) e departamentos
-- **Chat do Site**: widget para colar em qualquer site com uma linha de código
 - **Modo demonstração** com dados fictícios: `https://SEU-ENDERECO/?demo=1`
 
 ## Endereços
@@ -27,8 +27,6 @@ Roda em **Node.js + PostgreSQL**, hospedado no **Railway** e com o código no **
 |---|---|
 | `/` | Painel da equipe (pede login) |
 | `/?demo=1` | Demonstração com dados fictícios |
-| `/chat.html` | Página pública com o Chat do Site |
-| `/widget.js` | Widget para colar em outro site |
 | `/webhooks/whatsapp` | Webhook do WhatsApp Cloud API |
 | `/webhooks/meta` | Webhook do Messenger e do Instagram |
 | `/health` | Verificação de saúde (usada pelo Railway) |
@@ -46,7 +44,7 @@ Roda em **Node.js + PostgreSQL**, hospedado no **Railway** e com o código no **
 | `META_APP_SECRET` | recomendado | Valida a assinatura dos webhooks da Meta |
 | `PUBLIC_URL` | não | Endereço público (se não definido, usa o domínio do Railway) |
 
-Sem os tokens da Meta o sistema funciona normalmente (Chat do Site e painel). As respostas para WhatsApp, Facebook e Instagram ficam só registradas no painel até os tokens serem configurados.
+Sem os tokens da Meta o painel funciona normalmente. As respostas para WhatsApp, Facebook e Instagram ficam só registradas no painel até os tokens serem configurados.
 
 ## Rodar localmente
 ```bash
@@ -75,20 +73,13 @@ No app da Meta (developers.facebook.com):
 
 > No WhatsApp, a resposta livre só é permitida até 24 h depois da última mensagem do cliente; depois disso a Meta exige um modelo (template) aprovado.
 
-## Colocar o Chat do Site em outro site
-Cole antes de `</body>`:
-```html
-<script src="https://SEU-ENDERECO/widget.js" data-titulo="Fale com a ACM" data-cor="#0b3d91" defer></script>
-```
-
 ## Estrutura
 ```
-server.js          rotas HTTP, login, webhooks, chat do site
+server.js          rotas HTTP, login e webhooks
 src/db.js          conexão PostgreSQL e criação das tabelas
 src/core.js        menu automático, distribuição, transferência, finalização, relatórios
 src/canais.js      envio para WhatsApp/Facebook/Instagram e anexos
 src/auth.js        senhas (scrypt) e sessão por cookie assinado
 public/index.html  painel da equipe (HTML/CSS/JS puro)
-public/widget.js   widget do Chat do Site
 test/teste-api.js  teste de ponta a ponta
 ```

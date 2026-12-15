@@ -103,6 +103,8 @@ CREATE TABLE IF NOT EXISTS configuracoes (
 ALTER TABLE departamentos ADD COLUMN IF NOT EXISTS unidade TEXT NOT NULL DEFAULT '';
 ALTER TABLE conversas ADD COLUMN IF NOT EXISTS fila_desde TIMESTAMPTZ;
 UPDATE conversas SET fila_desde = atualizada_em WHERE status = 'fila' AND fila_desde IS NULL;
+-- Chat do Site foi desativado: encerra conversas abertas desse canal (não há mais como respondê-las).
+UPDATE conversas SET status = 'finalizada', finalizada_em = coalesce(finalizada_em, now()) WHERE canal = 'site' AND status <> 'finalizada';
 `;
 
 const DEPS_PADRAO = [['secretaria', 'Secretaria'], ['financeiro', 'Financeiro'], ['esportes', 'Esportes'], ['eventos', 'Eventos']];

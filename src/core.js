@@ -16,7 +16,8 @@ const PADRAO = {
   pesquisaAtiva: true,
   pesquisa: 'Como você avalia este atendimento? Responda de 1 (ruim) a 5 (ótimo).',
   agradecimentoPesquisa: 'Obrigado pela avaliação! 💙',
-  distribuicaoAutomatica: true
+  distribuicaoAutomatica: true,
+  alertaEsperaMin: 30
 };
 
 // Colunas no formato usado pelo painel (camelCase, _id).
@@ -100,7 +101,7 @@ async function responder(conversa, texto, autor, anexo) {
   return m;
 }
 
-// ---------- Entrada (webhooks e Chat do Site) ----------
+// ---------- Entrada (webhooks do WhatsApp, Facebook e Instagram) ----------
 async function obterCliente(canal, externoId, nome) {
   return um(`INSERT INTO clientes (canal, externo_id, nome, telefone) VALUES ($1,$2,$3,$4)
              ON CONFLICT (canal, externo_id) DO UPDATE SET nome = COALESCE(NULLIF($3,''), clientes.nome)
@@ -286,7 +287,32 @@ async function aguardando24h(f) {
   };
 }
 
+// Sininho do supervisor: clientes esperando além do limite (padrão 30 min).
+// - na fila, sem atendente: conta desde que entrou na fila;
+// - em atendimento: a última mensagem é do cliente e ninguém respondeu ainda.
+async function alertasEspera(unidadesPermitidas) {
+  const cfg = await lerConfig();
+  const limiteMin = Math.max(1, Number(cfg.alertaEsperaMin) || 30);
+  const p = [limiteMin];
+  let filtro = '';
+  if (unidadesPermitidas) { p.push(unidadesPermitidas); filtro = ' AND unidade = ANY($2)'; }
+  const lista = await varios(`SELECT * FROM (
+      SELECT ${COL_CONVERSA},
+        CASE WHEN status = 'fila' THEN coalesce(fila_desde, atualizada_em)
+             ELSE (SELECT CASE WHEN m.direcao = 'entrada' THEN m.data END FROM mensagens m
+                   WHERE m.conversa_id = conversas.id AND m.direcao <> 'sistema' ORDER BY m.id DESC LIMIT 1)
+        END AS "esperandoDesde"
+      FROM conversas WHERE status IN ('fila', 'em_atendimento')${filtro}
+    ) x WHERE "esperandoDesde" < now() - make_interval(mins => $1)
+    ORDER BY "esperandoDesde" LIMIT 100`, p);
+  lista.forEach(c => {
+    c.esperaMin = Math.round((Date.now() - new Date(c.esperandoDesde).getTime()) / 60000);
+    c.motivo = c.status === 'fila' ? 'fila' : 'sem_resposta';
+  });
+  return { limiteMin, conversas: lista };
+}
+
 module.exports = {
   STATUS_ABERTOS, COL_CONVERSA, COL_MENSAGEM, COL_ATENDENTE, lerConfig, salvarConfig, listarDepartamentos,
-  conversaPorId, registrarMensagem, responder, receberMensagem, distribuir, atribuir, transferir, finalizar, relatorio
+  conversaPorId, registrarMensagem, responder, receberMensagem, distribuir, atribuir, transferir, finalizar, relatorio, alertasEspera
 };
