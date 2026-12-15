@@ -159,11 +159,11 @@ const ACOES = {
     exigirAdmin(eu);
     if (!d.nome) throw erroHttp(400, 'Informe o nome.');
     if (d._id) {
-      return um(`UPDATE departamentos SET nome=$2, ordem=$3, ativo=$4 WHERE id=$1
-                 RETURNING id AS "_id", chave, nome, ordem, ativo`, [d._id, d.nome, Number(d.ordem) || 1, !!d.ativo]);
+      await q('UPDATE departamentos SET nome=$2, ativo=$3 WHERE id=$1', [d._id, d.nome, !!d.ativo]);
+    } else {
+      await q('INSERT INTO departamentos (chave, nome, ativo) VALUES ($1,$2,$3)', [d.chave, d.nome, !!d.ativo]);
     }
-    return um(`INSERT INTO departamentos (chave, nome, ordem, ativo) VALUES ($1,$2,$3,$4)
-               RETURNING id AS "_id", chave, nome, ordem, ativo`, [d.chave, d.nome, Number(d.ordem) || 1, !!d.ativo]);
+    return core.listarDepartamentos(false); // lista completa já em ordem alfabética
   },
 
   async salvarResposta(d, eu) {

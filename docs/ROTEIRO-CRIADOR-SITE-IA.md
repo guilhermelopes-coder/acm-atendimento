@@ -54,7 +54,7 @@ TABELAS: atendentes (nome, email único, senha_hash scrypt, perfil admin|atenden
 FLUXO AUTOMÁTICO DO CLIENTE:
 1. Primeira mensagem → boas-vindas + menu numerado de UNIDADES (Lapa, Ilha). Status menu_unidade.
 2. Resposta numérica → grava unidade, envia menu numerado de DEPARTAMENTOS ativos. Status menu_departamento.
-3. Resposta numérica → status fila, mensagem de fila, distribui para o atendente online e ativo do departamento/unidade com menos conversas em_atendimento.
+3. Resposta numérica (departamentos listados em ordem alfabética) → status fila, mensagem de fila, distribui para o atendente online e ativo do departamento/unidade com menos conversas em_atendimento.
 4. Atendente assume → status em_atendimento, cliente recebe "Você agora está falando com {atendente}, do setor {departamento}".
 5. Finalizar → mensagem de finalização + pesquisa de 1 a 5 (aguardando_avaliacao). Nota → finalizada. Outro texto → abre nova conversa.
 Opção inválida repete o menu. Toda ação vira linha no histórico e mensagem "sistema".
@@ -63,7 +63,7 @@ PAINEL (login por e-mail e senha; menu lateral azul-marinho com logo "ACM"):
 - Atendimento: lista com busca, filtros em botões com logo de cada canal, abas Todos/Minhas/Fila/Finalizadas, não lidas; chat com anexos (PDF, documentos, áudio, imagem, vídeo — até 3 MB), respostas rápidas com "/"; Assumir, Transferir, Finalizar; painel lateral com Canal, Contato, Status, Unidade, Departamento, Responsável, Início/Fim, Avaliação e Histórico. Atualização a cada 5 s. Interruptor "Disponível para atender".
 - Relatórios: filtros de período, departamento, canal e unidade; cartões (total, finalizadas, em aberto, satisfação média, duração média); quebras por canal, departamento, unidade e atendente; exportar CSV.
 - Automações (só admin): mensagens automáticas, unidades, distribuição automática, pesquisa; respostas rápidas.
-- Usuários (só admin): atendentes com senha, perfil, departamentos e unidades; departamentos.
+- Usuários (só admin): atendentes com senha, perfil, departamentos e unidades; departamentos sempre em ordem alfabética, numerados nessa ordem no menu do cliente.
 
 SEGURANÇA: sessão por cookie HttpOnly assinado com SESSION_SECRET; limite de tentativas de login; primeiro admin criado por ADMIN_EMAIL/ADMIN_SENHA; ações administrativas exigem perfil admin; webhooks respondem 200 e validam hub.verify_token.
 

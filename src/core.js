@@ -48,9 +48,16 @@ async function salvarConfig(obj) {
 const tpl = (txt, v) => String(txt).replace(/\{(\w+)\}/g, (_, k) => (v[k] != null ? v[k] : ''));
 const menu = l => l.map((t, i) => (i + 1) + ' - ' + t).join('\n');
 
+// Departamentos em ordem alfabética (A→Z, ignorando acentos e maiúsculas).
+// "numero" é a posição no menu do cliente (1, 2, 3...), contada só entre os ativos.
+const ALFABETICA = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
 async function listarDepartamentos(somenteAtivos) {
-  return varios(`SELECT id AS "_id", chave, nome, ordem, ativo FROM departamentos
-                 ${somenteAtivos ? 'WHERE ativo' : ''} ORDER BY ordem, nome`);
+  const deps = await varios(`SELECT id AS "_id", chave, nome, ativo FROM departamentos
+                 ${somenteAtivos ? 'WHERE ativo' : ''}`);
+  deps.sort((a, b) => ALFABETICA.compare(a.nome, b.nome));
+  let n = 0;
+  deps.forEach(d => { d.numero = d.ativo ? ++n : null; });
+  return deps;
 }
 
 const conversaPorId = id => um(`SELECT ${COL_CONVERSA} FROM conversas WHERE id = $1`, [id]);

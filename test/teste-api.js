@@ -28,13 +28,15 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
   await wa(tel, 'Maria Teste', 'Oi'); await espera(300);
   await wa(tel, 'Maria Teste', '9'); await espera(300);
   await wa(tel, 'Maria Teste', '1'); await espera(300);
-  await wa(tel, 'Maria Teste', '2'); await espera(500);
+  await wa(tel, 'Maria Teste', '3'); await espera(500); // 3 = Financeiro (ordem alfabética)
   let lista = (await acao('conversas')).j.dados;
   let c = lista.find(x => x.externoId === tel);
   ok(c && c.status === 'em_atendimento' && c.unidade === 'Lapa' && c.departamento === 'financeiro', 'menu unidade → departamento → distribuição (' + (c && c.status) + ')');
   ok(c && c.atendenteNome === ini.j.dados.eu.nome, 'atribuída ao atendente online');
   let ms = (await acao('mensagens', { conversaId: c._id })).j.dados.mensagens;
   ok(ms.some(m => m.texto.startsWith('Não entendi')), 'opção inválida repete o menu');
+  const menuDep = ms.find(m => m.texto.includes('escolha o setor'));
+  ok(menuDep && menuDep.texto.includes('1 - Esportes\n2 - Eventos\n3 - Financeiro\n4 - Secretaria'), 'departamentos em ordem alfabética no menu');
 
   ok((await acao('enviar', { conversaId: c._id, texto: 'Olá Maria!' })).status === 200, 'enviar texto');
   const env = await acao('enviar', { conversaId: c._id, texto: '', arquivo: { nome: 'boleto.pdf', mime: 'application/pdf', base64: Buffer.from('%PDF-1.4 teste').toString('base64') } });

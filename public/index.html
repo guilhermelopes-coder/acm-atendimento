@@ -239,7 +239,7 @@ th{background:#f7f9fc;font-size:12px;color:var(--suave)}
     </div>
     <div class="bloco">
       <h3>Departamentos <button class="btn" id="dNovo" style="float:right">+ Novo departamento</button></h3>
-      <table><thead><tr><th>Ordem</th><th>Nome</th><th>Chave</th><th>Ativo</th><th></th></tr></thead><tbody id="tDeps"></tbody></table>
+      <table><thead><tr><th>Nº no menu</th><th>Nome</th><th>Chave</th><th>Ativo</th><th></th></tr></thead><tbody id="tDeps"></tbody></table>
     </div>
   </div></section>
 </div>
@@ -275,6 +275,8 @@ function hora(d){d=new Date(d);var h=new Date();return d.toDateString()===h.toDa
 function dataHora(d){return d?new Date(d).toLocaleString('pt-BR'):'—';}
 function aviso(t,erro){var a=$('aviso');a.textContent=t;a.className='aviso'+(erro?' erro':'');a.style.display='block';clearTimeout(aviso.t);aviso.t=setTimeout(function(){a.style.display='none';},3500);}
 function etqCanal(c){var k=CANAIS[c]||{nome:c,cor:'#999',svg:''};return '<span class="etq '+c+'">'+esc(k.nome)+'</span>';}
+var ALFA=new Intl.Collator('pt-BR',{sensitivity:'base',numeric:true});
+function ordenarDeps(l){var n=0;return l.slice().sort(function(a,b){return ALFA.compare(a.nome,b.nome);}).map(function(d){d.numero=d.ativo?++n:null;return d;});}
 function nomeDep(ch){var d=E.deps.filter(function(x){return x.chave===ch;})[0];return d?d.nome:(ch||'—');}
 function lista(v){return Array.isArray(v)?v:String(v||'').split(',').map(function(s){return s.trim();}).filter(Boolean);}
 
@@ -321,7 +323,7 @@ var DEMO=(function(){
 
   function tpl(t,v){return String(t).replace(/\{(\w+)\}/g,function(_,k){return v[k]!=null?v[k]:'';});}
   function menu(l){return l.map(function(t,i){return (i+1)+' - '+t;}).join('\n');}
-  function depsAtivos(){return db.deps.filter(function(d){return d.ativo;}).sort(function(a,b){return a.ordem-b.ordem;});}
+  function depsAtivos(){return ordenarDeps(db.deps).filter(function(d){return d.ativo;});}
   function abertos(s){return ['menu_unidade','menu_departamento','fila','em_atendimento','aguardando_avaliacao'].indexOf(s)>=0;}
   function atribuir(c,a){c.atendenteId=a._id;c.atendenteNome=a.nome;c.status='em_atendimento';log(c,'Atendimento assumido por '+a.nome+'.');msg(c,'saida','Robô',tpl(db.config.atendenteAssumiu,{atendente:a.nome,departamento:nomeDep(c.departamento)}));return c;}
   function distribuir(c){var ats=db.ats.filter(function(a){return a.ativo&&a.online&&lista(a.departamentos).indexOf(c.departamento)>=0&&(!lista(a.unidades).length||lista(a.unidades).indexOf(c.unidade)>=0);});if(!ats.length)return null;ats.sort(function(a,b){return carga(a)-carga(b);});return atribuir(c,ats[0]);}
@@ -351,7 +353,7 @@ var DEMO=(function(){
       return {total:it.length,finalizadas:it.filter(function(i){return i.status==='finalizada'||i.status==='aguardando_avaliacao';}).length,emAberto:it.filter(function(i){return abertos(i.status)&&i.status!=='aguardando_avaliacao';}).length,notaMedia:notas.length?+(notas.reduce(function(a,i){return a+i.nota;},0)/notas.length).toFixed(2):null,duracaoMediaMin:dur.length?Math.round(dur.reduce(function(a,b){return a+b;},0)/dur.length):null,porCanal:cont('canal'),porDepartamento:cont('departamento'),porUnidade:cont('unidade'),porAtendente:cont('atendenteNome'),conversas:it};},
     salvarConfig:function(d){Object.assign(db.config,d);return db.config;},
     salvarAtendente:function(d){return salvar(db.ats,d);},
-    salvarDepartamento:function(d){return salvar(db.deps,d);},
+    salvarDepartamento:function(d){salvar(db.deps,d);return ordenarDeps(db.deps);},
     salvarResposta:function(d){return salvar(db.resp,d);},
     excluir:function(d){var mapa={Atendentes:db.ats,Departamentos:db.deps,Respostas:db.resp},arr=mapa[d.colecao];for(var i=0;i<arr.length;i++)if(arr[i]._id===d.id)arr.splice(i,1);return true;},
     simular:function(d){receber(d.canal,d.ext,d.nome,d.texto);return true;}
@@ -367,7 +369,7 @@ function iniciar(){
   else $('linksUsuario').style.display='flex';
   api('iniciar').then(function(d){
     $('telaLogin').style.display='none';
-    E.eu=d.eu;E.deps=d.departamentos;E.config=d.config;E.atendentes=d.atendentes;E.respostas=d.respostas;
+    E.eu=d.eu;E.deps=ordenarDeps(d.departamentos);E.config=d.config;E.atendentes=d.atendentes;E.respostas=d.respostas;
     $('euNome').innerHTML='<b>'+esc(E.eu.nome)+'</b><br><small>'+(E.eu.perfil==='admin'?'Administrador':'Atendente')+'</small>';
     $('euOnline').checked=!!E.eu.online;
     document.querySelectorAll('.so-admin').forEach(function(b){b.style.display=E.eu.perfil==='admin'?'':'none';});
@@ -577,16 +579,16 @@ function formResposta(r){
 // =================== Usuários e departamentos ===================
 function desenharUsuarios(){
   $('tAtendentes').innerHTML=E.atendentes.map(function(a){return '<tr><td><b>'+esc(a.nome)+'</b></td><td>'+esc(a.email)+'</td><td>'+(a.perfil==='admin'?'Administrador':'Atendente')+'</td><td>'+lista(a.departamentos).map(nomeDep).map(esc).join(', ')+'</td><td>'+esc(lista(a.unidades).join(', ')||'Todas')+'</td><td>'+(a.ativo?(a.online?'🟢 Online':'⚪ Offline'):'⛔ Inativo')+'</td><td style="white-space:nowrap"><button class="btn" data-ed="'+a._id+'">Editar</button> <button class="btn perigo" data-ex="'+a._id+'">Excluir</button></td></tr>';}).join('');
-  $('tDeps').innerHTML=E.deps.slice().sort(function(a,b){return a.ordem-b.ordem;}).map(function(d){return '<tr><td>'+esc(d.ordem)+'</td><td><b>'+esc(d.nome)+'</b></td><td>'+esc(d.chave)+'</td><td>'+(d.ativo?'Sim':'Não')+'</td><td style="white-space:nowrap"><button class="btn" data-ed="'+d._id+'">Editar</button> <button class="btn perigo" data-ex="'+d._id+'">Excluir</button></td></tr>';}).join('');
+  $('tDeps').innerHTML=E.deps.map(function(d){return '<tr><td>'+(d.numero||'—')+'</td><td><b>'+esc(d.nome)+'</b></td><td>'+esc(d.chave)+'</td><td>'+(d.ativo?'Sim':'Não')+'</td><td style="white-space:nowrap"><button class="btn" data-ed="'+d._id+'">Editar</button> <button class="btn perigo" data-ex="'+d._id+'">Excluir</button></td></tr>';}).join('');
 }
 $('uNovo').onclick=function(){formAtendente({ativo:true,perfil:'atendente'});};
-$('dNovo').onclick=function(){formDep({ativo:true,ordem:E.deps.length+1});};
+$('dNovo').onclick=function(){formDep({ativo:true});};
 $('tAtendentes').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
   if(b.dataset.ed)formAtendente(E.atendentes.filter(function(a){return a._id===b.dataset.ed;})[0]);
   if(b.dataset.ex){if(b.dataset.ex===E.eu._id)return aviso('Você não pode excluir o seu próprio usuário.',true);excluir('Atendentes',b.dataset.ex,function(){E.atendentes=E.atendentes.filter(function(a){return a._id!==b.dataset.ex;});desenharUsuarios();});}});
 $('tDeps').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
   if(b.dataset.ed)formDep(E.deps.filter(function(d){return d._id===b.dataset.ed;})[0]);
-  if(b.dataset.ex)excluir('Departamentos',b.dataset.ex,function(){E.deps=E.deps.filter(function(d){return d._id!==b.dataset.ex;});desenharUsuarios();montarFiltrosRelatorio();});});
+  if(b.dataset.ex)excluir('Departamentos',b.dataset.ex,function(){E.deps=ordenarDeps(E.deps.filter(function(d){return d._id!==b.dataset.ex;}));desenharUsuarios();montarFiltrosRelatorio();});});
 function formAtendente(a){
   var deps=lista(a.departamentos),unis=lista(a.unidades);
   modal('<h3>'+(a._id?'Editar':'Novo')+' atendente</h3>'+
@@ -605,11 +607,11 @@ function formAtendente(a){
     return api('salvarAtendente',item).then(function(s){E.atendentes=E.atendentes.filter(function(x){return x._id!==s._id;}).concat([s]);desenharUsuarios();aviso('Atendente salvo.');});});
 }
 function formDep(d){
-  modal('<h3>'+(d._id?'Editar':'Novo')+' departamento</h3><div class="campo"><label>Nome</label><input id="mNome" value="'+esc(d.nome||'')+'"></div><div class="campo"><label>Chave (sem espaços, ex.: financeiro)</label><input id="mChave" value="'+esc(d.chave||'')+'"'+(d._id?' disabled':'')+'></div><div class="campo"><label>Ordem no menu</label><input id="mOrdem" type="number" value="'+esc(d.ordem||1)+'"></div><label class="check"><input type="checkbox" id="mAtivo"'+(d.ativo?' checked':'')+'> Ativo (aparece no menu do cliente)</label>',function(){
+  modal('<h3>'+(d._id?'Editar':'Novo')+' departamento</h3><div class="campo"><label>Nome</label><input id="mNome" value="'+esc(d.nome||'')+'"></div><div class="campo"><label>Chave (sem espaços, ex.: financeiro)</label><input id="mChave" value="'+esc(d.chave||'')+'"'+(d._id?' disabled':'')+'></div><p style="color:var(--suave);font-size:12px;margin:0 0 10px">Os departamentos aparecem em ordem alfabética, numerados nessa ordem no menu do cliente.</p><label class="check"><input type="checkbox" id="mAtivo"'+(d.ativo?' checked':'')+'> Ativo (aparece no menu do cliente)</label>',function(){
     var nome=$('mNome').value.trim(),chave=($('mChave').value||nome).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
     if(!nome)return Promise.reject(new Error('Informe o nome.'));
     if(!d._id&&E.deps.some(function(x){return x.chave===chave;}))return Promise.reject(new Error('Já existe um departamento com essa chave.'));
-    return api('salvarDepartamento',Object.assign({},d,{nome:nome,chave:chave,ordem:+$('mOrdem').value||1,ativo:$('mAtivo').checked})).then(function(s){E.deps=E.deps.filter(function(x){return x._id!==s._id;}).concat([s]);desenharUsuarios();montarFiltrosRelatorio();aviso('Departamento salvo.');});});
+    return api('salvarDepartamento',Object.assign({},d,{nome:nome,chave:chave,ativo:$('mAtivo').checked})).then(function(l){E.deps=ordenarDeps(l);desenharUsuarios();montarFiltrosRelatorio();aviso('Departamento salvo.');});});
 }
 function excluir(colecao,id,depois){modal('<h3>Confirmar exclusão</h3><p>Esta ação não pode ser desfeita.</p>',function(){return api('excluir',{colecao:colecao,id:id}).then(function(){depois();aviso('Excluído.');});},'Excluir');}
 
