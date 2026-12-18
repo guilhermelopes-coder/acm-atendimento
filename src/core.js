@@ -108,9 +108,15 @@ async function responder(conversa, texto, autor, anexo) {
 
 // ---------- Entrada (webhooks do WhatsApp, Facebook e Instagram) ----------
 async function obterCliente(canal, externoId, nome) {
-  return um(`INSERT INTO clientes (canal, externo_id, nome, telefone) VALUES ($1,$2,$3,$4)
-             ON CONFLICT (canal, externo_id) DO UPDATE SET nome = COALESCE(NULLIF($3,''), clientes.nome)
-             RETURNING id, nome`, [canal, externoId, nome || 'Cliente', canal === 'whatsapp' ? externoId : null]);
+  const cliente = await um(`INSERT INTO clientes (canal, externo_id, nome, telefone) VALUES ($1,$2,$3,$4)
+             ON CONFLICT (canal, externo_id) DO UPDATE SET nome = COALESCE(NULLIF($5,''), clientes.nome)
+             RETURNING id, nome`, [canal, externoId, nome || 'Cliente', canal === 'whatsapp' ? externoId : null, nome || '']);
+  // Quando o nome chega depois (ex.: buscado na Meta), as conversas que mostravam "Cliente" passam a mostrar o nome.
+  if (nome) {
+    await q(`UPDATE conversas SET cliente_nome = $2 WHERE cliente_id = $1 AND COALESCE(NULLIF(cliente_nome, ''), 'Cliente') = 'Cliente'`,
+      [cliente.id, nome]);
+  }
+  return cliente;
 }
 
 // Conversa aberta do cliente naquela conexão: o mesmo cliente pode falar com dois números da ACM

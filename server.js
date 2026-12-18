@@ -7,6 +7,7 @@ const { q, um, varios } = db;
 const auth = require('./src/auth');
 const core = require('./src/core');
 const { salvarAnexo, baixarMidiaWhatsApp, tipoDoArquivo } = require('./src/canais');
+const { buscarNomeMeta, semNome } = require('./src/perfil-meta');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -400,6 +401,20 @@ app.post('/webhooks/whatsapp', async (req, res) => {
   } catch (e) { console.error('[webhook whatsapp]', e); }
 });
 
+// A Meta não manda o nome no webhook. Quem já tem nome no cadastro não gera consulta;
+// quem não tem é procurado na Meta com o token da Página (ou META_PAGE_TOKEN). Falha = segue sem nome.
+async function nomeDoCliente(canal, externoId, conexao) {
+  try {
+    const cli = await um('SELECT nome FROM clientes WHERE canal = $1 AND externo_id = $2', [canal, String(externoId)]);
+    if (cli && !semNome(cli.nome)) return '';
+    const token = (conexao && conexao.token) || process.env.META_PAGE_TOKEN;
+    return await buscarNomeMeta({ canal, id: externoId, token });
+  } catch (e) {
+    console.warn('[nome meta]', e.message);
+    return '';
+  }
+}
+
 app.post('/webhooks/meta', async (req, res) => {
   if (!assinaturaValida(req)) return res.sendStatus(401);
   res.send('EVENT_RECEIVED');
@@ -407,7 +422,7 @@ app.post('/webhooks/meta', async (req, res) => {
   try {
     for (const entry of req.body.entry || []) {
       // entry.id = ID da Página (Messenger) ou da conta do Instagram: diz qual perfil da ACM recebeu.
-      const conexao = await um(`SELECT id, perfil, unidade FROM conexoes WHERE ativo AND canal = 'meta' AND ${canal === 'instagram' ? 'instagram_id' : 'page_id'} = $1`, [String(entry.id || '')]);
+      const conexao = await um(`SELECT id, perfil, unidade, token FROM conexoes WHERE ativo AND canal = 'meta' AND ${canal === 'instagram' ? 'instagram_id' : 'page_id'} = $1`, [String(entry.id || '')]);
       for (const ev of entry.messaging || []) {
         if (!ev.message || ev.message.is_echo) continue;
         let anexo = null;
@@ -416,7 +431,8 @@ app.post('/webhooks/meta', async (req, res) => {
           const tipos = { image: 'imagem', audio: 'audio', video: 'video', file: 'documento' };
           anexo = { url: a.payload.url, tipo: tipos[a.type] || 'documento', nome: a.type };
         }
-        await core.receberMensagem({ canal, externoId: ev.sender.id, nome: '', texto: ev.message.text || '', anexo, conexao });
+        const nome = await nomeDoCliente(canal, ev.sender.id, conexao);
+        await core.receberMensagem({ canal, externoId: ev.sender.id, nome, texto: ev.message.text || '', anexo, conexao });
       }
     }
   } catch (e) { console.error('[webhook meta]', e); }
