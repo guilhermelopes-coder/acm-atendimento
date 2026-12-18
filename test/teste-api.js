@@ -26,6 +26,9 @@ const banco = process.env.DATABASE_URL ? new (require('pg').Pool)({ connectionSt
   const ini = await acao('iniciar');
   ok(ini.status === 200 && ini.j.dados.eu.perfil === 'admin' && ini.j.dados.departamentos.length === 8, 'iniciar painel');
   await acao('disponibilidade', { online: true });
+  // Horários desligados durante os testes gerais (o resultado não depende da hora em que o teste roda).
+  const horOriginal = (await acao('horarios')).j.dados.horarios;
+  await acao('salvarConfig', { horarios: { ...horOriginal, ativo: false } });
 
   const tel = '55219' + Math.floor(Math.random() * 1e8);
   await wa(tel, 'Maria Teste', 'Oi'); await espera(300);
@@ -127,6 +130,39 @@ const banco = process.env.DATABASE_URL ? new (require('pg').Pool)({ connectionSt
   await acao('finalizar', { conversaId: cIlha._id }); await acao('finalizar', { conversaId: cGeral._id });
   await acao('excluir', { colecao: 'Conexoes', id: w1.j.dados._id }); await acao('excluir', { colecao: 'Conexoes', id: w2.j.dados._id });
 
+  // Horários de atendimento
+  const hr = (await acao('horarios')).j.dados;
+  ok(hr.horarios.unidades.Lapa.seg.inicio === '08:00' && hr.horarios.unidades.Lapa.sab.fim === '13:00' && !hr.horarios.unidades.Lapa.dom.aberto, 'horário padrão da Lapa (seg-sex 8h-22h, sáb 9h-13h)');
+  ok(hr.horarios.unidades.Ilha.seg.inicio === '06:00' && hr.horarios.unidades.Ilha.dom.aberto && hr.horarios.unidades.Ilha.feriado.fim === '16:00', 'horário padrão da Ilha (seg-sex 6h-22h, sáb/dom/feriado 7h-16h)');
+  ok(hr.situacao.length === 2 && hr.situacao.every(x => typeof x.aberta === 'boolean'), 'situação agora de cada unidade');
+  const dia = (a, i, f) => ({ aberto: a, inicio: i, fim: f });
+  const todos = x => ({ seg: x, ter: x, qua: x, qui: x, sex: x, sab: x, dom: x, feriado: x });
+  ok((await acao('salvarConfig', { horarios: { ...horOriginal, unidades: { ...horOriginal.unidades, Lapa: todos(dia(true, '10:00', '09:00')) } } })).status === 400, 'recusa horário com início depois do fim');
+  await acao('salvarConfig', { horarios: { ...horOriginal, ativo: true, responderFora: true, unidades: { Lapa: todos(dia(false, '08:00', '18:00')), Ilha: todos(dia(true, '00:00', '24:00')) } } });
+  const telF = '55214' + Math.floor(Math.random() * 1e8);
+  await wa(telF, 'Fora Horário', 'Oi'); await espera(300);
+  await wa(telF, 'Fora Horário', '1'); await espera(400);
+  let cF = (await acao('conversas')).j.dados.find(x => x.externoId === telF);
+  let mF = (await acao('mensagens', { conversaId: cF._id })).j.dados.mensagens;
+  ok(mF.some(m => m.texto.includes('fora do horário') && m.texto.includes('ACM Lapa') && m.texto.includes('Segunda a Domingo: fechado')), 'fora do horário: cliente recebe a mensagem automática com os horários');
+  ok(mF.some(m => m.texto.includes('1 - Esportes')) && cF.status === 'menu_departamento', 'fora do horário: o atendimento continua (menu de departamentos)');
+  await wa(telF, 'Fora Horário', '2'); await espera(300);
+  mF = (await acao('mensagens', { conversaId: cF._id })).j.dados.mensagens;
+  ok(mF.filter(m => m.direcao === 'saida' && m.texto.includes('fora do horário')).length === 1, 'mensagem fora do horário só uma vez por conversa');
+  const telA = '55213' + Math.floor(Math.random() * 1e8);
+  await wa(telA, 'Dentro Horário', 'Oi'); await espera(300);
+  await wa(telA, 'Dentro Horário', '2'); await espera(400);
+  const cA = (await acao('conversas')).j.dados.find(x => x.externoId === telA);
+  ok(!(await acao('mensagens', { conversaId: cA._id })).j.dados.mensagens.some(m => m.texto.includes('fora do horário')), 'dentro do horário (Ilha aberta): sem mensagem automática');
+  await acao('salvarConfig', { horarios: { ...horOriginal, ativo: true, responderFora: false, unidades: { Lapa: todos(dia(false, '08:00', '18:00')), Ilha: todos(dia(false, '08:00', '18:00')) } } });
+  const telN = '55212' + Math.floor(Math.random() * 1e8);
+  await wa(telN, 'Sem Resposta', 'Oi'); await espera(300);
+  await wa(telN, 'Sem Resposta', '1'); await espera(400);
+  const cN = (await acao('conversas')).j.dados.find(x => x.externoId === telN);
+  ok(!(await acao('mensagens', { conversaId: cN._id })).j.dados.mensagens.some(m => m.texto.includes('fora do horário')), 'opção de responder fora do horário desligada: não responde');
+  for (const c of [cF, cA, cN]) await acao('finalizar', { conversaId: c._id });
+  await acao('salvarConfig', { horarios: { ...horOriginal, ativo: false } });
+
   // Departamento novo só na Ilha
   const dn = await acao('salvarDepartamento', { nome: 'Natação', unidade: 'Ilha', ativo: true });
   ok(dn.status === 200 && dn.j.dados.some(d => d.chave === 'ilha-natacao' && d.unidade === 'Ilha'), 'criar departamento só para a Ilha');
@@ -212,6 +248,7 @@ const banco = process.env.DATABASE_URL ? new (require('pg').Pool)({ connectionSt
   await acao('excluir', { colecao: 'Atendentes', id: novo.j.dados._id });
 
   console.log(falhas ? `\n${falhas} falha(s).` : '\nTodos os testes passaram.');
+  cookie = cookieAdmin; await acao('salvarConfig', { horarios: horOriginal });
   if (banco) await banco.end();
   process.exit(falhas ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

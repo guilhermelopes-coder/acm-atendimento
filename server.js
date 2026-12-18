@@ -120,6 +120,8 @@ async function testarConexao(id) {
   }
   await q('UPDATE conexoes SET status = $2, detalhe = $3, verificado_em = now() WHERE id = $1', [id, status, detalhe]);
 }
+const horarios = require('./src/horarios');
+
 const ACOES = {
   async iniciar(_d, eu) {
     const [departamentos, config, atendentes, respostas] = await Promise.all([
@@ -262,7 +264,33 @@ const ACOES = {
   },
 
   // ----- Administração -----
-  async salvarConfig(d, eu) { exigirAdmin(eu); return core.salvarConfig(d); },
+  async salvarConfig(d, eu) {
+    exigirAdmin(eu);
+    if (d.horarios) {
+      const cfg = await core.lerConfig();
+      const H = horarios.normalizar(d.horarios, d.unidades || cfg.unidades);
+      for (const [u, dias] of Object.entries(H.unidades)) {
+        for (const [dia, x] of Object.entries(dias)) {
+          if (x.aberto && x.inicio >= x.fim) throw erroHttp(400, u + ' · ' + dia + ': o horário de início precisa ser antes do fim.');
+        }
+      }
+      if (!String(H.mensagemFora || '').trim()) throw erroHttp(400, 'Escreva a mensagem de fora do horário.');
+      d.horarios = H;
+    }
+    return core.salvarConfig(d);
+  },
+
+  // Horários de atendimento de cada unidade e se ela está aberta agora (fuso de São Paulo).
+  async horarios(d, eu) {
+    const cfg = await core.lerConfig();
+    const H = horarios.normalizar(cfg.horarios, cfg.unidades);
+    const unis = (await unidadesDe(eu)) || cfg.unidades;
+    return {
+      horarios: H,
+      situacao: unis.map(u => ({ ...horarios.situacao(H, u), texto: horarios.textoHorarios(H, u) })),
+      feriadosNacionais: horarios.feriadosNacionais(horarios.agoraSP().ano)
+    };
+  },
 
   async salvarAtendente(d, eu) {
     exigirAdmin(eu);

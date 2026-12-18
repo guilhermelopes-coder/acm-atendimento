@@ -1,6 +1,7 @@
 // Regras de negócio: menu automático (unidade -> departamento), fila e distribuição,
 // mensagens, transferência, finalização, pesquisa de satisfação e relatórios.
 const { q, um, varios } = require('./db');
+const horarios = require('./horarios');
 const { enviarParaCanal } = require('./canais');
 
 const STATUS_ABERTOS = ['menu_unidade', 'menu_departamento', 'fila', 'em_atendimento', 'aguardando_avaliacao'];
@@ -18,7 +19,8 @@ const PADRAO = {
   agradecimentoPesquisa: 'Obrigado pela avaliação! 💙',
   distribuicaoAutomatica: true,
   alertaEsperaMin: 30,
-  boasVindasUnidade: 'Olá! 👋 Bem-vindo(a) à ACM {unidade}.'
+  boasVindasUnidade: 'Olá! 👋 Bem-vindo(a) à ACM {unidade}.',
+  horarios: horarios.PADRAO
 };
 
 // Colunas no formato usado pelo painel (camelCase, _id).
@@ -127,6 +129,17 @@ async function conversaAberta(clienteId, conexao) {
   return c;
 }
 
+// Fora do horário da unidade: avisa o cliente (uma vez por conversa) com os horários dela.
+// A conversa segue normalmente (menu e fila) para ser respondida quando a unidade abrir.
+async function avisarForaHorario(c, unidade, cfg) {
+  const H = horarios.normalizar(cfg.horarios, cfg.unidades);
+  if (!H.ativo || !H.responderFora || !unidade) return;
+  const s = horarios.situacao(H, unidade);
+  if (s.aberta) return;
+  await responder(c, tpl(H.mensagemFora, { unidade, horarios: horarios.textoHorarios(H, unidade) }), 'Robô');
+  await log(c._id, 'Cliente escreveu fora do horário de atendimento (' + unidade + '); mensagem automática enviada.');
+}
+
 async function receberMensagem({ canal, externoId, nome, texto, anexo, conexao }) {
   const cfg = await lerConfig();
   const cliente = await obterCliente(canal, String(externoId), nome);
@@ -141,6 +154,7 @@ async function receberMensagem({ canal, externoId, nome, texto, anexo, conexao }
        conexao ? conexao.id : null, conexao ? conexao.perfil : '']);
     await registrarMensagem(c._id, 'entrada', cliente.nome, texto, anexo);
     if (uni) {
+      await avisarForaHorario(c, uni, cfg);
       const deps = await listarDepartamentos(true, uni);
       await responder(c, tpl(cfg.boasVindasUnidade, { unidade: uni }) + '\n\n' + cfg.escolhaDepartamento + '\n\n' + menu(deps.map(d => d.nome)), 'Robô');
     } else {
@@ -156,6 +170,7 @@ async function receberMensagem({ canal, externoId, nome, texto, anexo, conexao }
     const unidade = cfg.unidades[n - 1];
     if (!unidade) return responder(c, cfg.opcaoInvalida + '\n\n' + menu(cfg.unidades), 'Robô');
     await q(`UPDATE conversas SET unidade = $2, status = 'menu_departamento' WHERE id = $1`, [c._id, unidade]);
+    await avisarForaHorario(c, unidade, cfg);
     const deps = await listarDepartamentos(true, unidade);
     return responder(c, cfg.escolhaDepartamento + '\n\n' + menu(deps.map(d => d.nome)), 'Robô');
   }

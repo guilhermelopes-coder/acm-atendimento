@@ -56,6 +56,22 @@ img.foto-perfil{display:inline-block}
 .troca-foto{display:flex;align-items:center;gap:14px;margin-bottom:12px}
 .usuario label{display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer}
 .usuario input{width:auto}
+.disp{padding:12px 12px 0}
+.disp label{display:flex;align-items:center;gap:10px;cursor:pointer;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.15);border-radius:10px;padding:10px 12px;font-size:13px;font-weight:600;user-select:none}
+.disp input{position:absolute;opacity:0;width:0;height:0}
+.disp .trilho{width:38px;height:22px;border-radius:99px;background:#9ca3af;position:relative;flex-shrink:0;transition:background .15s}
+.disp .trilho:after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+.disp input:checked+.trilho{background:#22c55e}
+.disp input:checked+.trilho:after{transform:translateX(16px)}
+.disp input:focus-visible+.trilho{outline:2px solid #fff;outline-offset:2px}
+.disp small{display:block;font-weight:400;opacity:.8;font-size:11px}
+.hor-grade{width:100%;border-collapse:collapse}
+.hor-grade td,.hor-grade th{padding:6px 8px;border-bottom:1px solid var(--borda);text-align:left}
+.hor-grade input[type=time]{width:110px}
+.hor-grade tr.fechado input[type=time]{opacity:.35}
+.hor-uni{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px}
+.hor-agora{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.hor-agora>div{background:#fff;border:1px solid var(--borda);border-radius:10px;padding:10px 14px}
 .demo-tag{background:var(--alerta);color:#111;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;display:inline-block;margin-top:6px}
 /* Páginas */
 .pagina{flex:1;display:none;min-width:0}
@@ -158,16 +174,17 @@ th{background:#f7f9fc;font-size:12px;color:var(--suave)}
   <aside class="lateral">
     <div class="marca"><div class="logo"><img src="img/logo-acm.png" alt="ACM"></div><div><b>ACM Atendimento</b><small>Multicanal</small></div><button class="sino" id="sino" title="Clientes esperando" style="display:none">🔔<span class="bolha" id="sinoNum">0</span></button></div>
     <div class="painel-alertas" id="painelAlertas"></div>
+    <div class="disp"><label title="Quando ligado, você recebe conversas da fila"><input type="checkbox" id="euOnline"><span class="trilho"></span><span><span id="dispTxt">Disponível para atender</span><small id="dispSub">Recebendo conversas</small></span></label></div>
     <nav class="menu" id="menu">
       <button data-p="atendimento" class="ativo">💬 Atendimento</button>
       <button data-p="relatorios" class="so-gestao">📊 Relatórios</button>
       <button data-p="automacoes" class="so-admin">⚙️ Automações</button>
       <button data-p="usuarios" class="so-admin">👥 Usuários</button>
       <button data-p="conexoes" class="so-admin">🔌 Conexões</button>
+      <button data-p="horarios">🕘 Horários</button>
     </nav>
     <div class="usuario">
       <div class="eu-linha"><span id="euFoto"></span><div id="euNome">Carregando…</div></div>
-      <label><input type="checkbox" id="euOnline"> Disponível para atender</label>
       <div class="links-usuario" id="linksUsuario" style="display:none"><a href="#" id="lnkPerfil">Minha foto</a><a href="#" id="lnkSenha">Alterar senha</a><a href="#" id="lnkSair">Sair</a></div>
       <div id="tagDemo" class="demo-tag" style="display:none">MODO DEMONSTRAÇÃO</div>
     </div>
@@ -284,6 +301,28 @@ th{background:#f7f9fc;font-size:12px;color:var(--suave)}
     </div>
   </div></section>
 
+  <section class="pagina" id="p-horarios"><div class="rolagem">
+    <h2>Horários de atendimento</h2>
+    <p style="color:var(--suave);margin-top:-6px">Horário de cada unidade, de segunda a domingo e nos feriados (horário de Brasília). Fora do horário, o cliente pode receber uma resposta automática; a conversa continua registrada e entra na fila para ser respondida quando a unidade abrir.</p>
+    <div class="hor-agora" id="horAgora"></div>
+    <div class="bloco">
+      <h3>Resposta fora do horário</h3>
+      <label class="check"><input type="checkbox" id="hAtivo"> Usar os horários de atendimento</label>
+      <label class="check"><input type="checkbox" id="hResponder"> Responder automaticamente quando o cliente escrever fora do horário</label>
+      <div class="campo" style="margin-top:8px"><label>Mensagem fora do horário ({unidade} = nome da unidade, {horarios} = horários dela)</label><textarea id="hMsg" rows="5"></textarea></div>
+      <div class="campo"><label>Prévia (Lapa)</label><div class="historico" id="hPrevia" style="white-space:pre-wrap"></div></div>
+    </div>
+    <div class="hor-uni" id="hUnidades"></div>
+    <div class="bloco">
+      <h3>Feriados</h3>
+      <label class="check"><input type="checkbox" id="hNacionais"> Feriados nacionais, Carnaval, Sexta-feira Santa e Corpus Christi (calculados automaticamente)</label>
+      <div class="cx-detalhe" id="hNacLista" style="max-width:none;margin:4px 0 10px"></div>
+      <div class="campo"><label>Outros feriados, um por linha: DD/MM (todo ano) ou DD/MM/AAAA (só naquele ano)</label><textarea id="hExtras" rows="4" placeholder="20/01&#10;23/04"></textarea></div>
+      <div class="cx-detalhe" style="max-width:none">Já incluídos: 20/01 (São Sebastião, Rio) e 23/04 (São Jorge, RJ).</div>
+    </div>
+    <button class="btn prim" id="hSalvar">Salvar horários</button>
+  </div></section>
+
   <section class="pagina" id="p-usuarios"><div class="rolagem">
     <h2>Gerenciamento de Usuários</h2>
     <div class="bloco">
@@ -372,6 +411,9 @@ function servidor(acao,dados){
 function api(acao,dados){return E.demo?DEMO.chamar(acao,dados||{}):servidor(acao,dados||{});}
 function mostrarLogin(){$('telaLogin').style.display='flex';setTimeout(function(){$('lEmail').focus();},50);}
 // =================== Modo demonstração ===================
+function HOR_DEMO(){var h=function(a,i,f){return {aberto:a,inicio:i,fim:f};},sem=function(u,s,d,fe){return {seg:u,ter:u,qua:u,qui:u,sex:u,sab:s,dom:d,feriado:fe};};
+  return {ativo:true,responderFora:true,mensagemFora:'Olá! 👋 No momento a ACM {unidade} está fora do horário de atendimento.\n\nNosso horário:\n{horarios}\n\nSua mensagem ficou registrada e responderemos assim que possível.',feriadosNacionais:true,feriadosExtras:['20/01','23/04'],
+    unidades:{Lapa:sem(h(true,'08:00','22:00'),h(true,'09:00','13:00'),h(false,'09:00','13:00'),h(false,'09:00','13:00')),Ilha:sem(h(true,'06:00','22:00'),h(true,'07:00','16:00'),h(true,'07:00','16:00'),h(true,'07:00','16:00'))}};}
 var DEMO=(function(){
   var id=100,agora=Date.now();
   function nid(){return 'd'+(++id);}
@@ -441,6 +483,8 @@ var DEMO=(function(){
         var dentro=fila.filter(function(c){return c.esperaMin<=1440;}).sort(function(a,b){return b.esperaMin-a.esperaMin;});
         return {total:dentro.length,esperaMediaMin:dentro.length?Math.round(dentro.reduce(function(a,c){return a+c.esperaMin;},0)/dentro.length):null,maiorEsperaMin:dentro.length?dentro[0].esperaMin:null,maisDe24h:fila.length-dentro.length,conversas:dentro};})()};},
     salvarConfig:function(d){Object.assign(db.config,d);return db.config;},
+    horarios:function(){var H=db.config.horarios||(db.config.horarios=HOR_DEMO()),a=new Date(),k=['dom','seg','ter','qua','qui','sex','sab'][a.getDay()],m=a.getHours()*60+a.getMinutes(),mm=function(t){var p=t.split(':');return +p[0]*60+ +p[1];};
+      return {horarios:H,feriadosNacionais:['01/01','21/04','01/05','07/09','12/10','02/11','15/11','20/11','25/12'],situacao:Object.keys(H.unidades).map(function(u){var x=H.unidades[u][k];return {unidade:u,dia:k,aberta:!H.ativo||(x.aberto&&m>=mm(x.inicio)&&m<mm(x.fim))};})};},
     salvarAtendente:function(d){d.unidades=db.deps.filter(function(x){return lista(d.departamentos).indexOf(x.chave)>=0;}).map(function(x){return x.unidade;}).filter(function(u,i,a){return a.indexOf(u)===i;}).join(',');return salvar(db.ats,d);},
     salvarDepartamento:function(d){salvar(db.deps,d);return ordenarDeps(db.deps);},
     salvarResposta:function(d){return salvar(db.resp,d);},
@@ -473,7 +517,7 @@ function iniciar(){
     $('telaLogin').style.display='none';
     E.eu=d.eu;E.config=d.config;E.minhasUnidades=d.minhasUnidades||d.config.unidades;E.deps=ordenarDeps(d.departamentos);E.atendentes=d.atendentes;E.respostas=d.respostas;
     $('euNome').innerHTML='<b>'+esc(E.eu.nome)+'</b><br><small>'+(PERFIS[E.eu.perfil]||'Atendente')+'</small>';desenharEuFoto();
-    $('euOnline').checked=!!E.eu.online;
+    $('euOnline').checked=!!E.eu.online;textoDisp();
     document.querySelectorAll('.so-admin').forEach(function(b){b.style.display=E.eu.perfil==='admin'?'':'none';});
     document.querySelectorAll('.so-gestao').forEach(function(b){b.style.display=gestor()?'':'none';});
     var fu=$('filtroUni');fu.innerHTML='<option value="">Todas as unidades</option>'+E.minhasUnidades.map(function(u){return '<option>'+esc(u)+'</option>';}).join('');fu.style.display=E.minhasUnidades.length>1?'':'none';
@@ -675,7 +719,8 @@ $('arquivo').onchange=function(){
 };
 function limparAnexo(){E.anexo=null;$('anexoPrev').style.display='none';}
 $('anexoRemover').onclick=function(e){e.preventDefault();limparAnexo();};
-$('euOnline').onchange=function(){api('disponibilidade',{online:this.checked}).then(function(){aviso('Disponibilidade atualizada.');atualizarConversas();}).catch(function(e){aviso(e.message,true);});};
+function textoDisp(){var on=$('euOnline').checked;$('dispTxt').textContent=on?'Disponível para atender':'Indisponível';$('dispSub').textContent=on?'Recebendo conversas da fila':'Não recebe conversas novas';}
+$('euOnline').onchange=function(){textoDisp();api('disponibilidade',{online:this.checked}).then(function(){aviso('Disponibilidade atualizada.');atualizarConversas();}).catch(function(e){aviso(e.message,true);});};
 // Simulador (somente demonstração)
 $('simEnviar').onclick=function(){var t=$('simTexto').value.trim();if(!t)return;var nome=$('simNome').value||'Cliente';
   api('simular',{canal:$('simCanal').value,ext:$('simCanal').value+'_'+nome.toLowerCase().replace(/\W+/g,''),nome:nome,texto:t}).then(function(){$('simTexto').value='';atualizarConversas();if(E.sel)abrir(E.sel,true);});};
@@ -685,7 +730,45 @@ $('simTexto').addEventListener('keydown',function(e){if(e.key==='Enter')$('simEn
 $('menu').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
   document.querySelectorAll('#menu button').forEach(function(x){x.classList.toggle('ativo',x===b);});
   document.querySelectorAll('.pagina').forEach(function(p){p.classList.toggle('visivel',p.id==='p-'+b.dataset.p);});
-  if(b.dataset.p==='relatorios')gerarRelatorio();if(b.dataset.p==='automacoes')carregarAutomacoes();if(b.dataset.p==='usuarios')desenharUsuarios();if(b.dataset.p==='conexoes')carregarConexoes();});
+  if(b.dataset.p==='relatorios')gerarRelatorio();if(b.dataset.p==='automacoes')carregarAutomacoes();if(b.dataset.p==='usuarios')desenharUsuarios();if(b.dataset.p==='conexoes')carregarConexoes();if(b.dataset.p==='horarios')carregarHorarios();});
+
+// =================== Horários de atendimento ===================
+var DIAS_H=[['seg','Segunda'],['ter','Terça'],['qua','Quarta'],['qui','Quinta'],['sex','Sexta'],['sab','Sábado'],['dom','Domingo'],['feriado','Feriados']];
+function carregarHorarios(){api('horarios').then(function(r){E.horarios=r;desenharHorarios();}).catch(function(e){aviso(e.message,true);});}
+function desenharHorarios(){
+  var r=E.horarios,H=r.horarios,adm=E.eu.perfil==='admin',dis=adm?'':' disabled';
+  $('horAgora').innerHTML=r.situacao.map(function(s){return '<div><b>'+esc(s.unidade)+'</b> '+icoStatus(s.aberta,'Aberta agora','Fechada agora')+'<div class="cx-detalhe">'+(s.dia==='feriado'?'Hoje é feriado':'')+'</div></div>';}).join('');
+  $('hAtivo').checked=!!H.ativo;$('hResponder').checked=!!H.responderFora;$('hMsg').value=H.mensagemFora||'';
+  $('hNacionais').checked=!!H.feriadosNacionais;$('hExtras').value=(H.feriadosExtras||[]).join('\n');
+  $('hNacLista').textContent='Este ano: '+(r.feriadosNacionais||[]).join(', ');
+  $('hUnidades').innerHTML=Object.keys(H.unidades).map(function(u){
+    return '<div class="bloco" data-uni="'+esc(u)+'"><h3>'+esc(u)+'</h3><table class="hor-grade"><thead><tr><th>Dia</th><th>Aberto</th><th>Das</th><th>Às</th></tr></thead><tbody>'+
+      DIAS_H.map(function(d){var x=H.unidades[u][d[0]];
+        return '<tr data-dia="'+d[0]+'" class="'+(x.aberto?'':'fechado')+'"><td><b>'+d[1]+'</b></td><td><input type="checkbox" class="hAb"'+(x.aberto?' checked':'')+dis+'></td><td><input type="time" class="hIni" value="'+x.inicio+'"'+dis+'></td><td><input type="time" class="hFim" value="'+(x.fim==='24:00'?'23:59':x.fim)+'"'+dis+'></td></tr>';}).join('')+
+      '</tbody></table></div>';}).join('');
+  ['hAtivo','hResponder','hMsg','hNacionais','hExtras'].forEach(function(id){$(id).disabled=!adm;});
+  $('hSalvar').style.display=adm?'':'none';
+  previaHorario();
+}
+function lerHorariosTela(){
+  var H={ativo:$('hAtivo').checked,responderFora:$('hResponder').checked,mensagemFora:$('hMsg').value,feriadosNacionais:$('hNacionais').checked,
+    feriadosExtras:$('hExtras').value.split('\n').map(function(x){return x.trim();}).filter(Boolean),unidades:{}};
+  document.querySelectorAll('#hUnidades [data-uni]').forEach(function(b){var u=b.dataset.uni;H.unidades[u]={};
+    b.querySelectorAll('tr[data-dia]').forEach(function(tr){H.unidades[u][tr.dataset.dia]={aberto:tr.querySelector('.hAb').checked,inicio:tr.querySelector('.hIni').value,fim:tr.querySelector('.hFim').value};});});
+  return H;
+}
+// Prévia da mensagem (mesmas regras do servidor para juntar dias iguais).
+function textoHorariosJs(dias){var nomes={seg:'Segunda',ter:'Terça',qua:'Quarta',qui:'Quinta',sex:'Sexta',sab:'Sábado',dom:'Domingo'},ks=['seg','ter','qua','qui','sex','sab','dom'];
+  var f=function(t){var p=t.split(':');return (+p[0])+'h'+(p[1]!=='00'?p[1]:'');},desc=function(k){var x=dias[k];return x.aberto?f(x.inicio)+' às '+f(x.fim):'fechado';},l=[];
+  for(var i=0;i<ks.length;){var j=i;while(j+1<ks.length&&desc(ks[j+1])===desc(ks[i]))j++;l.push((i===j?nomes[ks[i]]:nomes[ks[i]]+(j===i+1?' e ':' a ')+nomes[ks[j]])+': '+desc(ks[i]));i=j+1;}
+  l.push('Feriados: '+desc('feriado'));return l.join('\n');}
+function previaHorario(){var H=lerHorariosTela(),u=Object.keys(H.unidades)[0];if(!u){$('hPrevia').textContent='';return;}
+  $('hPrevia').previousElementSibling.textContent='Prévia ('+u+')';
+  $('hPrevia').textContent=H.mensagemFora.replace(/\{unidade\}/g,u).replace(/\{horarios\}/g,textoHorariosJs(H.unidades[u]));}
+$('p-horarios').addEventListener('input',function(e){var tr=e.target.closest('tr[data-dia]');if(tr)tr.classList.toggle('fechado',!tr.querySelector('.hAb').checked);previaHorario();});
+$('p-horarios').addEventListener('change',function(e){var tr=e.target.closest('tr[data-dia]');if(tr)tr.classList.toggle('fechado',!tr.querySelector('.hAb').checked);previaHorario();});
+$('hSalvar').onclick=function(){var b=this;b.disabled=true;
+  api('salvarConfig',{horarios:lerHorariosTela()}).then(function(c){E.config=c;aviso('Horários salvos.');carregarHorarios();}).catch(function(e){aviso(e.message,true);}).then(function(){b.disabled=false;});};
 
 // =================== Conexões ===================
 function carregarConexoes(){api('conexoes').then(function(r){E.conexoes=r.conexoes;desenharConexoes();}).catch(function(e){aviso(e.message,true);});}
