@@ -125,6 +125,21 @@ ALTER TABLE conversas ADD COLUMN IF NOT EXISTS conexao TEXT NOT NULL DEFAULT '';
 -- Vários números de WhatsApp: canal 'whatsapp' com o Phone Number ID de cada número.
 ALTER TABLE conexoes ADD COLUMN IF NOT EXISTS canal TEXT NOT NULL DEFAULT 'meta';
 ALTER TABLE conexoes ADD COLUMN IF NOT EXISTS phone_id TEXT NOT NULL DEFAULT '';
+-- Telas trazidas do ACM Atende: etiquetas e observações internas nas conversas e cadastro do cliente.
+-- Só acrescenta tabelas e colunas: nada do que já existe muda.
+CREATE TABLE IF NOT EXISTS etiquetas (
+  id SERIAL PRIMARY KEY,
+  nome TEXT NOT NULL,
+  cor TEXT NOT NULL DEFAULT '#25D366'
+);
+ALTER TABLE conversas ADD COLUMN IF NOT EXISTS etiquetas INT[] NOT NULL DEFAULT '{}';
+ALTER TABLE conversas ADD COLUMN IF NOT EXISTS observacoes TEXT NOT NULL DEFAULT '';
+ALTER TABLE clientes ADD COLUMN IF NOT EXISTS email TEXT NOT NULL DEFAULT '';
+ALTER TABLE clientes ADD COLUMN IF NOT EXISTS categoria TEXT NOT NULL DEFAULT '';
+ALTER TABLE clientes ADD COLUMN IF NOT EXISTS observacoes TEXT NOT NULL DEFAULT '';
+ALTER TABLE clientes ADD COLUMN IF NOT EXISTS consentimento_lgpd BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE departamentos ADD COLUMN IF NOT EXISTS descricao TEXT NOT NULL DEFAULT '';
+CREATE INDEX IF NOT EXISTS conversas_iniciada_idx ON conversas (iniciada_em);
 `;
 
 const DEPS_PADRAO = [['secretaria', 'Secretaria'], ['financeiro', 'Financeiro'], ['esportes', 'Esportes'], ['eventos', 'Eventos']];

@@ -24,6 +24,14 @@ Roda em **Node.js + PostgreSQL**, hospedado no **Railway** e com o código no **
 - **Foto de perfil**: cada usuário coloca a sua em "Minha foto" (o administrador também pode trocar a de outros). Aparece no menu, na lista de usuários e nas mensagens do atendente no painel.
 - **Disponível para atender** fica no topo do menu, acima de "Atendimento": ligado = recebe conversas da fila; desligado = não recebe conversas novas.
 - **🕘 Horários de atendimento** por unidade, de segunda a domingo e feriados (todos veem; só o administrador edita). Padrão: **Lapa** seg–sex 8h às 22h, sábado 9h às 13h; **Ilha** seg–sex 6h às 22h, sábado, domingo e feriados 7h às 16h. Com "Responder fora do horário" ligado, o cliente que escreve com a unidade fechada recebe **uma vez por conversa** a mensagem automática com os horários (editável, com `{unidade}` e `{horarios}`), e a conversa continua normalmente para a fila. Feriados nacionais, Carnaval, Sexta-feira Santa e Corpus Christi são calculados sozinhos; outros feriados (ex.: 20/01 e 23/04) são cadastrados em DD/MM ou DD/MM/AAAA. Fuso: America/Sao_Paulo.
+- **Telas e visual do ACM Atende**: menu lateral com seções (Atendimento, Gestão, Administração), barra de título, cartões e modo escuro. Telas:
+  - **Visão geral**: atendimentos de hoje, em atendimento, na fila, no menu, finalizados, tempo médio da 1ª resposta e de resolução, satisfação; gráficos de evolução diária, por canal, por atendente, por departamento, notas e horários de maior procura (filtros de período, departamento e canal).
+  - **Meus atendimentos**: a central já filtrada nas suas conversas.
+  - **Conversas**: todas as conversas (inclusive finalizadas) com busca e filtros por canal, status, departamento, atendente e etiqueta; clique para abrir na central.
+  - **Clientes**: cadastro com nome, e-mail, categoria, observações e consentimento LGPD, e o histórico de atendimentos.
+  - **Atendentes** (supervisor e administrador): disponibilidade, conversas em andamento e produtividade de hoje.
+  - **Departamentos** e **Respostas rápidas** em telas próprias; **Configurações** com minha conta, modo escuro, etiquetas e canais conectados.
+  - Na conversa, o painel da direita ganhou **etiquetas** e **observações internas** (só a equipe vê).
 - Administração: automações, respostas rápidas, atendentes (login e senha) e departamentos
 - **Modo demonstração** com dados fictícios: `https://SEU-ENDERECO/?demo=1`
 
@@ -86,6 +94,8 @@ src/db.js          conexão PostgreSQL e criação das tabelas
 src/core.js        menu automático, distribuição, transferência, finalização, relatórios
 src/canais.js      envio para WhatsApp/Facebook/Instagram e anexos
 src/auth.js        senhas (scrypt) e sessão por cookie assinado
+src/telas.js       Visão geral, Conversas, Clientes, Atendentes, Etiquetas e Observações
 public/index.html  painel da equipe (HTML/CSS/JS puro)
 test/teste-api.js  teste de ponta a ponta
+test/teste-telas.js teste das telas novas (node test/teste-telas.js)
 ```

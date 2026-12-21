@@ -329,7 +329,9 @@ const ACOES = {
       const chave = db.slug(d.unidade) + '-' + db.slug(d.nome);
       if (await um('SELECT 1 FROM departamentos WHERE chave = $1', [chave])) throw erroHttp(400, 'Esta unidade já tem um departamento com esse nome.');
       await q('INSERT INTO departamentos (chave, nome, unidade, ativo) VALUES ($1,$2,$3,$4)', [chave, d.nome, d.unidade, !!d.ativo]);
+      d._id = (await um('SELECT id FROM departamentos WHERE chave = $1', [chave])).id;
     }
+    if (d.descricao != null) await q('UPDATE departamentos SET descricao = $2 WHERE id = $1', [d._id, String(d.descricao).slice(0, 200)]);
     return core.listarDepartamentos(false); // lista completa já em ordem alfabética
   },
 
@@ -354,6 +356,9 @@ const ACOES = {
     return true;
   }
 };
+
+// Telas trazidas do ACM Atende (Visão geral, Conversas, Clientes, Atendentes, Etiquetas).
+Object.assign(ACOES, require('./src/telas')({ unidadesDe, gestor, erroHttp, exigirAdmin }));
 
 app.post('/api/acao/:acao', async (req, res) => {
   try {

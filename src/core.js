@@ -27,7 +27,8 @@ const PADRAO = {
 const COL_CONVERSA = `id AS "_id", cliente_id AS "clienteId", cliente_nome AS "clienteNome", canal,
   externo_id AS "externoId", status, unidade, departamento, atendente_id AS "atendenteId",
   atendente_nome AS "atendenteNome", iniciada_em AS "iniciadaEm", atualizada_em AS "atualizadaEm",
-  finalizada_em AS "finalizadaEm", fila_desde AS "filaDesde", conexao_id AS "conexaoId", conexao, nota, nao_lidas AS "naoLidas", ultima_mensagem AS "ultimaMensagem", historico`;
+  finalizada_em AS "finalizadaEm", fila_desde AS "filaDesde", conexao_id AS "conexaoId", conexao, nota, nao_lidas AS "naoLidas", ultima_mensagem AS "ultimaMensagem", historico,
+  etiquetas, observacoes`;
 const COL_MENSAGEM = `id AS "_id", conversa_id AS "conversaId", direcao, autor, texto,
   anexo_url AS "anexoUrl", anexo_tipo AS "anexoTipo", anexo_nome AS "anexoNome", data`;
 const COL_ATENDENTE = `id AS "_id", nome, email, perfil, departamentos, unidades, online, ativo`;
@@ -60,7 +61,7 @@ async function listarDepartamentos(somenteAtivos, unidade) {
   const cond = [], p = [];
   if (somenteAtivos) cond.push('ativo');
   if (unidade) { p.push(unidade); cond.push('unidade = $1'); }
-  const deps = await varios(`SELECT id AS "_id", chave, nome, unidade, ativo FROM departamentos
+  const deps = await varios(`SELECT id AS "_id", chave, nome, unidade, ativo, descricao FROM departamentos
                  ${cond.length ? 'WHERE ' + cond.join(' AND ') : ''}`, p);
   const ordemUni = (await lerConfig()).unidades;
   const pos = u => { const i = ordemUni.indexOf(u); return i < 0 ? 999 : i; };
