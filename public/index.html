@@ -173,6 +173,11 @@ tr.clicavel{cursor:pointer}tr.clicavel:hover td{background:var(--surface-2)}
 .compor{background:var(--surface);border-top:1px solid var(--border);padding:10px 14px;position:relative}
 .compor-linha{display:flex;gap:8px;align-items:flex-end}
 .compor textarea{resize:none;min-height:42px;max-height:140px}
+.btn.ia{background:var(--green-soft);border-color:var(--green);color:var(--green-deep);font-weight:600}
+[data-theme=dark] .btn.ia{color:var(--green)}
+.btn.ia:disabled{opacity:.7;cursor:wait}
+.ia-nota{font-size:12px;color:var(--green-dark);margin:0 0 6px}
+[data-theme=dark] .ia-nota{color:var(--green)}
 .anexo-prev{font-size:12px;background:var(--surface-2);padding:6px 10px;border-radius:8px;margin-bottom:8px;display:none;justify-content:space-between}
 .sugestoes{position:absolute;bottom:100%;left:14px;right:14px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);max-height:240px;overflow:auto;display:none}
 .sugestoes div{padding:9px 12px;cursor:pointer;font-size:13.5px}
@@ -315,11 +320,13 @@ tr.clicavel{cursor:pointer}tr.clicavel:hover td{background:var(--surface-2)}
       <div class="mensagens" id="mensagens"><div class="vazio">Selecione uma conversa à esquerda.</div></div>
       <div class="compor" id="compor" style="display:none">
         <div class="sugestoes" id="sugestoes"></div>
+        <div class="ia-nota" id="iaNota" style="display:none">✨ Sugestão da IA — revise e ajuste antes de enviar.</div>
         <div class="anexo-prev" id="anexoPrev"><span id="anexoNome"></span><a href="#" id="anexoRemover">remover</a></div>
         <div class="compor-linha">
           <button class="btn" id="bAnexo" title="Anexar PDF, documento, áudio, imagem ou vídeo (até 3 MB)">📎</button>
           <input type="file" id="arquivo" hidden accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,image/*,audio/*,video/*">
           <textarea id="texto" rows="1" placeholder="Digite a mensagem… (use / para respostas rápidas)"></textarea>
+          <button class="btn ia" id="bSugerir" style="display:none" title="A IA lê a conversa e escreve um rascunho de resposta. Se você já começou a escrever, ela melhora o seu texto. Revise antes de enviar.">✨ Sugerir</button>
           <button class="btn prim" id="bEnviar">Enviar</button>
         </div>
       </div>
@@ -634,7 +641,8 @@ var DEMO=(function(){
   function get(id){return db.convs.filter(function(c){return c._id===id;})[0];}
   function salvar(arr,item){if(!item._id){item._id=nid();arr.push(item);}else{for(var i=0;i<arr.length;i++)if(arr[i]._id===item._id)arr[i]=Object.assign(arr[i],item);}return item;}
   var acoes={
-    iniciar:function(){return {eu:db.ats[0],departamentos:db.deps,config:db.config,atendentes:db.ats,respostas:db.resp,minhasUnidades:db.config.unidades};},
+    sugerirResposta:function(d){var r=(d.rascunho||'').trim();return {texto:r?r.charAt(0).toUpperCase()+r.slice(1).replace(/[.!?]*$/,'.')+' Qualquer dúvida, estou à disposição! 😊':'Olá! Obrigado pelo contato. Vou verificar essa informação para você e já retorno. [confirmar a informação com o setor]'};},
+    iniciar:function(){return {eu:db.ats[0],departamentos:db.deps,config:db.config,atendentes:db.ats,respostas:db.resp,minhasUnidades:db.config.unidades,iaAtiva:true};},
     conversas:function(d){return db.convs.filter(function(c){return d.finalizadas?c.status==='finalizada':abertos(c.status);}).sort(function(a,b){return b.atualizadaEm-a.atualizadaEm;});},
     mensagens:function(d){var c=get(d.conversaId);c.naoLidas=0;return {conversa:c,mensagens:db.msgs.filter(function(m){return m.conversaId===c._id;})};},
     enviar:function(d){var c=get(d.conversaId),an=null;if(d.arquivo){an={url:'data:'+d.arquivo.mime+';base64,'+d.arquivo.base64,tipo:d.arquivo.tipo,nome:d.arquivo.nome};}if(!c.atendenteId)atribuir(c,db.ats[0]);var m=msg(c,'saida',db.ats[0].nome,d.texto,an);var lc=c;setTimeout(function(){if(lc.status==='em_atendimento'&&Math.random()<.5){msg(lc,'entrada',lc.clienteNome,'Obrigado! 👍');}},4000);return m;},
@@ -681,7 +689,7 @@ function iniciar(){
   else $('linksUsuario').style.display='flex';
   api('iniciar').then(function(d){
     $('telaLogin').style.display='none';
-    E.eu=d.eu;E.config=d.config;E.minhasUnidades=d.minhasUnidades||d.config.unidades;E.deps=ordenarDeps(d.departamentos);E.atendentes=d.atendentes;E.respostas=d.respostas;
+    E.eu=d.eu;E.config=d.config;E.minhasUnidades=d.minhasUnidades||d.config.unidades;E.deps=ordenarDeps(d.departamentos);E.atendentes=d.atendentes;E.respostas=d.respostas;E.iaAtiva=!!d.iaAtiva;$('bSugerir').style.display=E.iaAtiva?'':'none';
     $('euNome').innerHTML='<b>'+esc(E.eu.nome)+'</b><br><small>'+(PERFIS[E.eu.perfil]||'Atendente')+'</small>';desenharEuFoto();
     $('euOnline').checked=!!E.eu.online;textoDisp();
     document.querySelectorAll('.so-admin').forEach(function(b){b.style.display=E.eu.perfil==='admin'?'':'none';});
@@ -794,7 +802,7 @@ $('listaConversas').addEventListener('click',function(e){var d=e.target.closest(
 
 // =================== Conversa aberta ===================
 function abrir(id,silencioso){
-  var trocou=E.sel!==id;E.sel=id;
+  var trocou=E.sel!==id;E.sel=id;if(trocou)$('iaNota').style.display='none';
   api('mensagens',{conversaId:id}).then(function(r){
     if(E.sel!==id)return;
     var c=r.conversa,area=$('mensagens'),noFim=area.scrollHeight-area.scrollTop-area.clientHeight<60;
@@ -869,10 +877,16 @@ var txt=$('texto'),sug=$('sugestoes'),sugSel=0,sugLista=[];
 function enviar(){
   var t=txt.value.trim();if(!t&&!E.anexo)return;
   var b=$('bEnviar');b.disabled=true;
-  api('enviar',{conversaId:E.sel,texto:t,arquivo:E.anexo}).then(function(){txt.value='';limparAnexo();abrir(E.sel);atualizarConversas();})
+  api('enviar',{conversaId:E.sel,texto:t,arquivo:E.anexo}).then(function(){txt.value='';$('iaNota').style.display='none';limparAnexo();abrir(E.sel);atualizarConversas();})
    .catch(function(e){aviso('Não foi possível enviar: '+e.message,true);}).then(function(){b.disabled=false;});
 }
 $('bEnviar').onclick=enviar;
+$('bSugerir').onclick=function(){
+  if(!E.sel)return;var b=$('bSugerir');b.disabled=true;b.textContent='✨ Pensando…';
+  api('sugerirResposta',{conversaId:E.sel,rascunho:txt.value}).then(function(r){
+    txt.value=r.texto;$('iaNota').style.display='block';txt.focus();txt.dispatchEvent(new Event('input'));
+  }).catch(function(e){aviso(e.message,true);}).then(function(){b.disabled=false;b.textContent='✨ Sugerir';});
+};
 txt.addEventListener('keydown',function(e){
   if(sug.style.display==='block'){
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();sugSel=(sugSel+(e.key==='ArrowDown'?1:-1)+sugLista.length)%sugLista.length;desenharSug();return;}

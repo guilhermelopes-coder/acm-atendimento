@@ -122,6 +122,8 @@ async function testarConexao(id) {
   await q('UPDATE conexoes SET status = $2, detalhe = $3, verificado_em = now() WHERE id = $1', [id, status, detalhe]);
 }
 const horarios = require('./src/horarios');
+const assistente = require('./src/assistente');
+const usoIA = new Map(); // limite: 20 sugestões por minuto por atendente
 
 const ACOES = {
   async iniciar(_d, eu) {
@@ -132,7 +134,7 @@ const ACOES = {
     ]);
     const minhas = await unidadesDe(eu);
     const minha = atendentes.find(a => a._id === eu._id);
-    return { eu: { ...eu, foto: minha ? minha.foto : '' }, departamentos, config, atendentes, respostas, minhasUnidades: minhas || config.unidades };
+    return { eu: { ...eu, foto: minha ? minha.foto : '' }, departamentos, config, atendentes, respostas, minhasUnidades: minhas || config.unidades, iaAtiva: assistente.ativo() };
   },
 
   async conversas(d, eu) {
@@ -282,6 +284,25 @@ const ACOES = {
   },
 
   // Horários de atendimento de cada unidade e se ela está aberta agora (fuso de São Paulo).
+  async sugerirResposta(d, eu) {
+    const conversa = await conversaPermitida(eu, d.conversaId);
+    const agora = Date.now(), uso = (usoIA.get(eu._id) || []).filter(t => agora - t < 60000);
+    if (uso.length >= 20) throw erroHttp(429, 'Muitas sugestões em pouco tempo. Aguarde um minuto.');
+    uso.push(agora); usoIA.set(eu._id, uso);
+    const [mensagens, cfg, dep] = await Promise.all([
+      varios(`SELECT ${core.COL_MENSAGEM} FROM mensagens WHERE conversa_id = $1 ORDER BY id DESC LIMIT 60`, [conversa._id]),
+      core.lerConfig(),
+      conversa.departamento ? um('SELECT nome FROM departamentos WHERE chave = $1', [conversa.departamento]) : null
+    ]);
+    const H = horarios.normalizar(cfg.horarios, cfg.unidades);
+    return assistente.sugerir({
+      conversa, mensagens: mensagens.reverse(), atendente: eu.nome,
+      departamentoNome: dep && dep.nome,
+      horariosTexto: conversa.unidade ? horarios.textoHorarios(H, conversa.unidade) : '',
+      rascunho: String(d.rascunho || '')
+    });
+  },
+
   async horarios(d, eu) {
     const cfg = await core.lerConfig();
     const H = horarios.normalizar(cfg.horarios, cfg.unidades);

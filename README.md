@@ -32,6 +32,7 @@ Roda em **Node.js + PostgreSQL**, hospedado no **Railway** e com o código no **
   - **Atendentes** (supervisor e administrador): disponibilidade, conversas em andamento e produtividade de hoje.
   - **Departamentos** e **Respostas rápidas** em telas próprias; **Configurações** com minha conta, modo escuro, etiquetas e canais conectados.
   - Na conversa, o painel da direita ganhou **etiquetas** e **observações internas** (só a equipe vê).
+- **✨ Sugerir (assistente com IA)**: na caixa de mensagem, o botão lê a conversa (últimas 40 mensagens, unidade, departamento e horário da unidade) e escreve um rascunho de resposta. Se o atendente já começou a escrever, a IA melhora o texto dele. A sugestão **nunca é enviada sozinha**: vai para a caixa de texto para o atendente revisar. A IA não inventa valores ou regras; quando falta uma informação ela deixa um marcador como `[confirmar valor da mensalidade]`. Limite de 20 sugestões por minuto por atendente. Usa a API da Anthropic (Claude), cobrada por uso.
 - Administração: automações, respostas rápidas, atendentes (login e senha) e departamentos
 - **Modo demonstração** com dados fictícios: `https://SEU-ENDERECO/?demo=1`
 
@@ -56,6 +57,8 @@ Roda em **Node.js + PostgreSQL**, hospedado no **Railway** e com o código no **
 | `META_PAGE_TOKEN` | p/ FB/IG | Token da Página do Facebook (com o Instagram profissional vinculado) |
 | `META_APP_SECRET` | recomendado | Valida a assinatura dos webhooks da Meta |
 | `PUBLIC_URL` | não | Endereço público (se não definido, usa o domínio do Railway) |
+| `ANTHROPIC_API_KEY` | p/ assistente IA | Chave da API da Anthropic (console.anthropic.com → API Keys). Sem ela o botão ✨ Sugerir fica escondido |
+| `IA_MODELO` | não | Modelo do assistente (padrão `claude-opus-5-6`) |
 
 Sem os tokens da Meta o painel funciona normalmente. As respostas para WhatsApp, Facebook e Instagram ficam só registradas no painel até os tokens serem configurados.
 
