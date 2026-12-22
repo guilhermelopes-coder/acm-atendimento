@@ -76,17 +76,18 @@ async function conversaPermitida(eu, id) {
   if (unis && c.unidade && !unis.includes(c.unidade)) throw erroHttp(403, 'Esta conversa é de outra unidade.');
   return c;
 }
+const exigirGestao = eu => { if (!gestor(eu)) throw erroHttp(403, 'Apenas supervisores e administradores podem usar a Biblioteca de modelos.'); };
 const exigirAdmin = eu => { if (eu.perfil !== 'admin') throw erroHttp(403, 'Apenas administradores podem fazer isso.'); };
 function erroHttp(status, msg) { const e = new Error(msg); e.status = status; return e; }
 const lista = v => (Array.isArray(v) ? v : String(v || '').split(',')).map(s => String(s).trim()).filter(Boolean);
 
 // Nunca devolve o token ao navegador: só se ele existe.
-const COL_CONEXAO = `id AS "_id", perfil, canal, page_id AS "pageId", instagram_id AS "instagramId", phone_id AS "phoneId", unidade, ativo, status, detalhe,
+const COL_CONEXAO = `id AS "_id", perfil, canal, page_id AS "pageId", instagram_id AS "instagramId", phone_id AS "phoneId", waba_id AS "wabaId", unidade, ativo, status, detalhe,
   verificado_em AS "verificadoEm", (token <> '') AS "temToken"`;
 // WhatsApp sem token próprio usa o WHATSAPP_TOKEN das variáveis do Railway.
 const marcarToken = c => c && Object.assign(c, { usaTokenRailway: c.canal === 'whatsapp' && !c.temToken && !!process.env.WHATSAPP_TOKEN });
 const lerConexao = async id => marcarToken(await um(`SELECT ${COL_CONEXAO} FROM conexoes WHERE id = $1`, [id]));
-const GRAPH = 'https://graph.facebook.com/v21.0';
+const GRAPH = (process.env.META_GRAPH_URL || 'https://graph.facebook.com') + '/v21.0';
 async function grafo(caminho, token) {
   let r;
   try { r = await fetch(GRAPH + caminho + (caminho.includes('?') ? '&' : '?') + 'access_token=' + encodeURIComponent(token), { signal: AbortSignal.timeout(10000) }); }
@@ -122,6 +123,21 @@ async function testarConexao(id) {
   await q('UPDATE conexoes SET status = $2, detalhe = $3, verificado_em = now() WHERE id = $1', [id, status, detalhe]);
 }
 const horarios = require('./src/horarios');
+const modelos = require('./src/modelos');
+const DIGITOS = v => String(v || '').replace(/\D/g, '');
+// Números de WhatsApp que o usuário pode usar: admin todos; supervisor os das suas unidades e os gerais.
+async function conexoesWhatsDe(eu) {
+  const unis = await unidadesDe(eu);
+  const l = await varios(`SELECT id AS "_id", perfil, unidade, phone_id <> '' AS "temPhone", waba_id <> '' AS "temWaba",
+                           (token <> '' OR $1) AS "temToken" FROM conexoes WHERE canal = 'whatsapp' AND ativo ORDER BY perfil`, [!!process.env.WHATSAPP_TOKEN]);
+  return unis ? l.filter(c => !c.unidade || unis.includes(c.unidade)) : l;
+}
+async function modeloPermitido(eu, id) {
+  const m = await um(`SELECT ${modelos.COL_MODELO} FROM modelos m JOIN conexoes c ON c.id = m.conexao_id WHERE m.id = $1`, [Number(id) || 0]);
+  if (!m) throw erroHttp(404, 'Modelo não encontrado.');
+  if (!(await conexoesWhatsDe(eu)).some(c => c._id === m.conexaoId)) throw erroHttp(403, 'Este modelo é de um número de outra unidade.');
+  return m;
+}
 
 const ACOES = {
   async iniciar(_d, eu) {
@@ -150,7 +166,7 @@ const ACOES = {
     await q('UPDATE conversas SET nao_lidas = 0 WHERE id = $1', [d.conversaId]);
     const conversa = await core.conversaPorId(d.conversaId);
     const mensagens = await varios(`SELECT ${core.COL_MENSAGEM} FROM mensagens WHERE conversa_id = $1 ORDER BY id LIMIT 2000`, [d.conversaId]);
-    return { conversa, mensagens };
+    return { conversa, mensagens, janela: await modelos.janela(conversa) };
   },
 
   async enviar(d, eu) {
@@ -159,6 +175,7 @@ const ACOES = {
     let anexo = null;
     if (d.arquivo && d.arquivo.base64) anexo = await salvarAnexo(d.arquivo.nome, d.arquivo.mime, Buffer.from(d.arquivo.base64, 'base64'));
     if (!String(d.texto || '').trim() && !anexo) throw erroHttp(400, 'Mensagem vazia.');
+    if (!(await modelos.janela(conversa)).aberta) throw erroHttp(400, 'Já se passaram mais de 24 horas desde a última mensagem do cliente. O WhatsApp só aceita um modelo aprovado: peça a um supervisor para enviar pela Biblioteca de modelos.');
     if (!conversa.atendenteId) conversa = await core.atribuir(conversa, eu);
     return core.responder(conversa, String(d.texto || ''), eu.nome, anexo);
   },
@@ -236,15 +253,15 @@ const ACOES = {
     const cfg = await core.lerConfig();
     const unidade = cfg.unidades.includes(d.unidade) ? d.unidade : '';
     const so = v => String(v || '').replace(/\D/g, '');
-    const pageId = so(d.pageId), igId = so(d.instagramId), phoneId = so(d.phoneId);
+    const pageId = so(d.pageId), igId = so(d.instagramId), phoneId = so(d.phoneId), wabaId = so(d.wabaId);
     if (await um('SELECT 1 FROM conexoes WHERE lower(perfil) = lower($1) AND id <> $2', [perfil, Number(d._id) || 0])) throw erroHttp(400, 'Já existe uma conexão com esse nome.');
     if (canal === 'whatsapp' && phoneId && await um("SELECT 1 FROM conexoes WHERE canal = 'whatsapp' AND phone_id = $1 AND id <> $2", [phoneId, Number(d._id) || 0])) throw erroHttp(400, 'Este número de WhatsApp já está cadastrado.');
     let r;
     if (d._id) {
-      r = await um(`UPDATE conexoes SET perfil=$2, page_id=$3, instagram_id=$4, phone_id=$5, unidade=$6, ativo=$7 WHERE id=$1 RETURNING id`, [d._id, perfil, pageId, igId, phoneId, unidade, !!d.ativo]);
+      r = await um(`UPDATE conexoes SET perfil=$2, page_id=$3, instagram_id=$4, phone_id=$5, unidade=$6, ativo=$7, waba_id=$8 WHERE id=$1 RETURNING id`, [d._id, perfil, pageId, igId, phoneId, unidade, !!d.ativo, wabaId]);
       await q('UPDATE conversas SET conexao = $2 WHERE conexao_id = $1', [d._id, perfil]);
     } else {
-      r = await um(`INSERT INTO conexoes (perfil, canal, page_id, instagram_id, phone_id, unidade, ativo) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`, [perfil, canal, pageId, igId, phoneId, unidade, !!d.ativo]);
+      r = await um(`INSERT INTO conexoes (perfil, canal, page_id, instagram_id, phone_id, unidade, ativo, waba_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`, [perfil, canal, pageId, igId, phoneId, unidade, !!d.ativo, wabaId]);
     }
     if (d.token) await q(`UPDATE conexoes SET token = $2 WHERE id = $1`, [r.id, String(d.token).trim()]);
     await testarConexao(r.id);
@@ -282,6 +299,114 @@ const ACOES = {
   },
 
   // Horários de atendimento de cada unidade e se ela está aberta agora (fuso de São Paulo).
+  // ---------- Biblioteca de modelos (supervisor e administrador) ----------
+  async modelos(d, eu) {
+    exigirGestao(eu);
+    const conexoes = await conexoesWhatsDe(eu);
+    const lista = conexoes.length ? await varios(`SELECT ${modelos.COL_MODELO} FROM modelos m JOIN conexoes c ON c.id = m.conexao_id
+      WHERE m.conexao_id = ANY($1) ORDER BY m.categoria, m.assunto, m.nome`, [conexoes.map(c => c._id)]) : [];
+    return { modelos: lista, conexoes, categorias: modelos.CATEGORIAS, status: modelos.STATUS };
+  },
+
+  async salvarModelo(d, eu) {
+    exigirGestao(eu);
+    const v = modelos.validar(d);
+    let conexaoId = Number(d.conexaoId);
+    if (d._id) {
+      const atual = await modeloPermitido(eu, d._id);
+      if (!['RASCUNHO', 'REJECTED'].includes(atual.status)) throw erroHttp(400, 'Modelo já enviado à Meta não pode ser editado. Crie um novo modelo.');
+      conexaoId = atual.conexaoId;
+      if (atual.metaId && v.nome !== atual.nome) throw erroHttp(400, 'O nome de um modelo já enviado à Meta não pode mudar.');
+    }
+    if (!(await conexoesWhatsDe(eu)).some(c => c._id === conexaoId)) throw erroHttp(400, 'Escolha o número de WhatsApp do modelo.');
+    if (await um('SELECT 1 FROM modelos WHERE conexao_id = $1 AND nome = $2 AND idioma = $3 AND id <> $4', [conexaoId, v.nome, v.idioma, Number(d._id) || 0]))
+      throw erroHttp(400, 'Já existe um modelo com esse nome neste número.');
+    const p = [conexaoId, v.nome, v.idioma, v.categoria, v.assunto, v.corpo, v.rodape, v.exemplos];
+    const r = d._id
+      ? await um(`UPDATE modelos SET conexao_id=$1, nome=$2, idioma=$3, categoria=$4, assunto=$5, corpo=$6, rodape=$7, exemplos=$8, atualizado_em=now() WHERE id=$9 RETURNING id`, [...p, d._id])
+      : await um(`INSERT INTO modelos (conexao_id, nome, idioma, categoria, assunto, corpo, rodape, exemplos, criado_por) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, [...p, eu.nome]);
+    return modeloPermitido(eu, r.id);
+  },
+
+  async enviarModeloAprovacao(d, eu) {
+    exigirGestao(eu);
+    await modeloPermitido(eu, d.id);
+    await modelos.enviarParaAprovacao(Number(d.id));
+    return modeloPermitido(eu, d.id);
+  },
+
+  async sincronizarModelos(d, eu) {
+    exigirGestao(eu);
+    const cxs = (await conexoesWhatsDe(eu)).filter(c => !d.conexaoId || c._id === Number(d.conexaoId));
+    if (!cxs.length) throw erroHttp(400, 'Nenhum número de WhatsApp disponível.');
+    let total = 0; const erros = [];
+    for (const c of cxs) {
+      try { total += await modelos.sincronizar(c._id); } catch (e) { erros.push(c.perfil + ': ' + e.message); }
+    }
+    if (erros.length && !total) throw erroHttp(400, erros.join(' | '));
+    return { total, erros };
+  },
+
+  async excluirModelo(d, eu) {
+    exigirGestao(eu);
+    await modeloPermitido(eu, d.id);
+    await modelos.excluir(Number(d.id));
+    return true;
+  },
+
+  // Envia um modelo aprovado: numa conversa (mesmo finalizada) ou para um número novo.
+  async enviarModelo(d, eu) {
+    exigirGestao(eu);
+    const m = await modeloPermitido(eu, d.modeloId);
+    if (m.status !== 'APPROVED') throw erroHttp(400, 'Só modelos aprovados pela Meta podem ser enviados.');
+    const valores = (Array.isArray(d.valores) ? d.valores : []).map(x => String(x || '').trim());
+    const nVars = modelos.variaveis(m.corpo).length;
+    if (valores.length < nVars || valores.slice(0, nVars).some(x => !x)) throw erroHttp(400, 'Preencha todas as variáveis do modelo.');
+    const vals = valores.slice(0, nVars);
+    const cx = await modelos.conexaoWhatsApp(m.conexaoId);
+    let conversa, telefone, nova = false;
+    if (d.conversaId) {
+      conversa = await conversaPermitida(eu, d.conversaId);
+      if (conversa.canal !== 'whatsapp') throw erroHttp(400, 'Modelos são só para conversas de WhatsApp.');
+      if (conversa.conexaoId && conversa.conexaoId !== m.conexaoId) throw erroHttp(400, 'Este modelo é de outro número. Escolha um modelo do número "' + (conversa.conexao || '') + '".');
+      telefone = conversa.externoId;
+    } else {
+      telefone = DIGITOS(d.telefone);
+      if (telefone.length === 10 || telefone.length === 11) telefone = '55' + telefone;
+      if (telefone.length < 12 || telefone.length > 15) throw erroHttp(400, 'Informe o celular com DDD, por exemplo (21) 99999-0000.');
+    }
+    // Primeiro envia; só registra no painel se a Meta aceitar.
+    await modelos.enviarModelo(m, cx, telefone, vals);
+    if (!conversa || conversa.status === 'finalizada') {
+      let cliente = conversa ? { id: conversa.clienteId, nome: conversa.clienteNome }
+        : await um(`INSERT INTO clientes (canal, externo_id, nome, telefone) VALUES ('whatsapp', $1, $2, $1)
+                    ON CONFLICT (canal, externo_id) DO UPDATE SET nome = COALESCE(NULLIF($2, ''), clientes.nome) RETURNING id, nome`,
+                   [telefone, String(d.nome || '').trim().slice(0, 80)]);
+      const aberta = conversa ? null : await um(`SELECT ${core.COL_CONVERSA} FROM conversas WHERE cliente_id = $1 AND conexao_id = $2 AND status = ANY($3) ORDER BY id DESC LIMIT 1`,
+        [cliente.id, cx.id, core.STATUS_ABERTOS]);
+      if (aberta) conversa = aberta;
+      else {
+        let dep = conversa ? conversa.departamento : (d.departamento || null);
+        let unidade = conversa ? conversa.unidade : (cx.unidade || null);
+        if (dep) {
+          const dd = await um('SELECT unidade FROM departamentos WHERE chave = $1', [dep]);
+          const unis = await unidadesDe(eu);
+          if (!dd || (unis && !unis.includes(dd.unidade))) throw erroHttp(400, 'Departamento inválido.');
+          unidade = dd.unidade;
+        }
+        conversa = await um(`INSERT INTO conversas (cliente_id, cliente_nome, canal, externo_id, status, unidade, departamento, atendente_id, atendente_nome, conexao_id, conexao)
+                    VALUES ($1,$2,'whatsapp',$3,'em_atendimento',$4,$5,$6,$7,$8,$9) RETURNING ${core.COL_CONVERSA}`,
+          [cliente.id, cliente.nome || 'Cliente', telefone, unidade, dep, eu._id, eu.nome, cx.id, cx.perfil]);
+        nova = true;
+      }
+    }
+    if (!conversa.atendenteId) await q(`UPDATE conversas SET atendente_id = $2, atendente_nome = $3, status = 'em_atendimento', fila_desde = NULL WHERE id = $1`, [conversa._id, eu._id, eu.nome]);
+    if (!conversa.conexaoId) await q('UPDATE conversas SET conexao_id = $2, conexao = $3 WHERE id = $1', [conversa._id, cx.id, cx.perfil]);
+    await core.registrarMensagem(conversa._id, 'saida', eu.nome, modelos.montarTexto(m, vals));
+    await core.registrarMensagem(conversa._id, 'sistema', '', '📋 Modelo "' + m.nome + '" enviado por ' + eu.nome + (nova ? ' (nova conversa)' : '') + '. A conversa continua quando o cliente responder.');
+    return { conversaId: conversa._id, nova };
+  },
+
   async horarios(d, eu) {
     const cfg = await core.lerConfig();
     const H = horarios.normalizar(cfg.horarios, cfg.unidades);

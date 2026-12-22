@@ -6,7 +6,7 @@
 const crypto = require('crypto');
 const { um } = require('./db');
 
-const GRAPH = 'https://graph.facebook.com/v21.0';
+const GRAPH = (process.env.META_GRAPH_URL || 'https://graph.facebook.com') + '/v21.0';
 const LIMITE_ANEXO = 3 * 1024 * 1024; // 3 MB
 
 function urlBase() {

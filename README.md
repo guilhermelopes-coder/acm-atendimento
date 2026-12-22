@@ -32,6 +32,10 @@ Roda em **Node.js + PostgreSQL**, hospedado no **Railway** e com o código no **
   - **Atendentes** (supervisor e administrador): disponibilidade, conversas em andamento e produtividade de hoje.
   - **Departamentos** e **Respostas rápidas** em telas próprias; **Configurações** com minha conta, modo escuro, etiquetas e canais conectados.
   - Na conversa, o painel da direita ganhou **etiquetas** e **observações internas** (só a equipe vê).
+- **📚 Biblioteca de modelos** (só supervisor e administrador): modelos de mensagem do WhatsApp aprovados pela Meta, para falar com o cliente **depois de 24 horas** da última mensagem dele (regra do WhatsApp). Organizados pelas categorias da Meta (**Utilidade**, **Marketing** e **Autenticação**) e por assunto (Matrícula, Financeiro, Retorno de contato…).
+  - Criar o modelo com variáveis `{{1}}`, `{{2}}`… e exemplos, ver a prévia, **enviar para aprovação** e **sincronizar** o status (traz também os modelos criados no WhatsApp Manager). Rejeitados mostram o motivo e podem ser corrigidos.
+  - Na conversa de WhatsApp com a janela de 24 h fechada, o painel avisa e bloqueia o texto comum; o supervisor clica em **📋 Modelo** (também funciona em conversa finalizada, abrindo uma nova). Em **Enviar para um número** dá para chamar um cliente novo. Quando o cliente responde, a conversa segue normalmente.
+  - Precisa do **ID da conta do WhatsApp Business (WABA)** de cada número em **Conexões → Editar** (WhatsApp Manager → Configurações da conta) e de um token com as permissões `whatsapp_business_management` e `whatsapp_business_messaging`.
 - Administração: automações, respostas rápidas, atendentes (login e senha) e departamentos
 - **Modo demonstração** com dados fictícios: `https://SEU-ENDERECO/?demo=1`
 

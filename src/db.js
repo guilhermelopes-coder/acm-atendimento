@@ -140,6 +140,25 @@ ALTER TABLE clientes ADD COLUMN IF NOT EXISTS observacoes TEXT NOT NULL DEFAULT 
 ALTER TABLE clientes ADD COLUMN IF NOT EXISTS consentimento_lgpd BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE departamentos ADD COLUMN IF NOT EXISTS descricao TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS conversas_iniciada_idx ON conversas (iniciada_em);
+-- Biblioteca de modelos do WhatsApp (mensagens aprovadas pela Meta, para falar com o cliente depois de 24 horas).
+ALTER TABLE conexoes ADD COLUMN IF NOT EXISTS waba_id TEXT NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS modelos (
+  id SERIAL PRIMARY KEY,
+  conexao_id INT NOT NULL,
+  nome TEXT NOT NULL,
+  idioma TEXT NOT NULL DEFAULT 'pt_BR',
+  categoria TEXT NOT NULL DEFAULT 'UTILITY',
+  assunto TEXT NOT NULL DEFAULT '',
+  corpo TEXT NOT NULL DEFAULT '',
+  rodape TEXT NOT NULL DEFAULT '',
+  exemplos TEXT[] NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL DEFAULT 'RASCUNHO',
+  meta_id TEXT NOT NULL DEFAULT '',
+  motivo TEXT NOT NULL DEFAULT '',
+  criado_por TEXT NOT NULL DEFAULT '',
+  atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (conexao_id, nome, idioma)
+);
 `;
 
 const DEPS_PADRAO = [['secretaria', 'Secretaria'], ['financeiro', 'Financeiro'], ['esportes', 'Esportes'], ['eventos', 'Eventos']];

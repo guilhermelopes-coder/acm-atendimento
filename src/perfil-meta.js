@@ -5,7 +5,7 @@
 // para quem já tem nome no cadastro (isso fica no banco, fora daqui) e, quando a consulta falha,
 // espera um tempo antes de tentar de novo para o mesmo cliente.
 
-const GRAPH = 'https://graph.facebook.com/v21.0';
+const GRAPH = (process.env.META_GRAPH_URL || 'https://graph.facebook.com') + '/v21.0';
 const ESPERA_APOS_FALHA = 6 * 60 * 60 * 1000; // 6 horas
 const LIMITE_CACHE = 5000;
 

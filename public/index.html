@@ -136,6 +136,31 @@ tr.clicavel{cursor:pointer}tr.clicavel:hover td{background:var(--surface-2)}
 .etq.perfil{background:var(--surface-2);color:var(--text)}
 .tag-chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:3px 9px;border-radius:999px;color:#fff;margin:0 4px 4px 0;border:2px solid transparent;font-weight:600}
 .tag-chip.clicavel{cursor:pointer}.tag-chip.off{opacity:.35}
+/* Biblioteca de modelos */
+.mod-cats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.mod-cats button{border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;color:var(--text)}
+.mod-cats button.ativo{border-color:var(--green-dark);background:var(--green-soft);font-weight:600}
+.mod-cats small{color:var(--muted);margin-left:4px}
+.mod-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.mod-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.mod-topo{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.mod-topo b{word-break:break-all;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.mod-corpo{background:var(--bubble-out,#d9fdd3);border-radius:10px;padding:9px 11px;white-space:pre-wrap;word-wrap:break-word;font-size:13.5px;line-height:1.45}
+.mod-corpo .var{background:rgba(0,0,0,.08);border-radius:4px;padding:0 3px;font-weight:600}
+.mod-corpo .rod{display:block;margin-top:6px;color:var(--muted);font-size:12px}
+.mod-acoes{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+.mod-motivo{font-size:12px;color:var(--danger);background:rgba(220,38,38,.08);border-radius:8px;padding:6px 8px}
+.st-mod{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap;background:var(--surface-2);color:var(--muted)}
+.st-mod.APPROVED{background:#dcfce7;color:#166534}.st-mod.PENDING,.st-mod.IN_APPEAL{background:#fef3c7;color:#92400e}
+.st-mod.REJECTED,.st-mod.DISABLED{background:#fee2e2;color:#991b1b}.st-mod.PAUSED{background:#ffedd5;color:#9a3412}
+[data-theme=dark] .st-mod{background:var(--surface-2);color:var(--text)}
+.mod-nota{font-size:13px;color:var(--muted);background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:14px;line-height:1.5}
+.mod-form{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.mod-form .inteiro{grid-column:1/-1}
+@media(max-width:640px){.mod-form{grid-template-columns:1fr}}
+.janela-aviso{font-size:13px;background:#fef3c7;color:#78350f;border:1px solid #fcd34d;border-radius:10px;padding:8px 10px;margin-bottom:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.janela-aviso span{flex:1;min-width:200px}
+[data-theme=dark] .janela-aviso{background:#3a2e10;color:#fde68a;border-color:#78350f}
 /* ---------- Central de atendimento (3 colunas) ---------- */
 .lista{width:340px;border-right:1px solid var(--border);background:var(--surface);display:flex;flex-direction:column;flex-shrink:0;min-height:0}
 .lista-topo{padding:12px;border-bottom:1px solid var(--border)}
@@ -262,6 +287,7 @@ tr.clicavel{cursor:pointer}tr.clicavel:hover td{background:var(--surface-2)}
       <button data-p="atendentes" class="so-gestao"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg> Atendentes</button>
       <button data-p="departamentos" class="so-gestao"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M8 10h.01M16 10h.01M12 10h.01M8 14h.01M16 14h.01M12 14h.01"/></svg> Departamentos</button>
       <button data-p="respostas"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg> Respostas rápidas</button>
+      <button data-p="modelos" class="so-gestao"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h7M9 11h5"/></svg> Biblioteca de modelos</button>
       <button data-p="automacoes" class="so-admin"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4M8 16h.01M16 16h.01"/></svg> Automações</button>
       <button data-p="horarios"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg> Horários</button>
       <button data-p="relatorios" class="so-gestao"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 16V9M12 16V5M17 16v-4"/></svg> Relatórios</button>
@@ -308,12 +334,14 @@ tr.clicavel{cursor:pointer}tr.clicavel:hover td{background:var(--surface-2)}
     <div class="chat">
       <div class="chat-topo" id="chatTopo" style="display:none">
         <div class="nome"><b id="cNome"></b><div id="cEtqs"></div></div>
+        <button class="btn" id="bModelo" style="display:none" title="Enviar um modelo aprovado do WhatsApp (para falar com o cliente depois de 24 horas)">📋 Modelo</button>
         <button class="btn" id="bAssumir">Assumir</button>
         <button class="btn" id="bTransferir">Transferir</button>
         <button class="btn perigo" id="bFinalizar">Finalizar</button>
       </div>
       <div class="mensagens" id="mensagens"><div class="vazio">Selecione uma conversa à esquerda.</div></div>
       <div class="compor" id="compor" style="display:none">
+        <div class="janela-aviso" id="janelaAviso" style="display:none"></div>
         <div class="sugestoes" id="sugestoes"></div>
         <div class="anexo-prev" id="anexoPrev"><span id="anexoNome"></span><a href="#" id="anexoRemover">remover</a></div>
         <div class="compor-linha">
@@ -482,6 +510,24 @@ tr.clicavel{cursor:pointer}tr.clicavel:hover td{background:var(--surface-2)}
     </div>
   </div></section>
 
+  <!-- BIBLIOTECA DE MODELOS (supervisor e administrador) -->
+  <section class="pagina" id="p-modelos"><div class="rolagem">
+    <h2>Biblioteca de modelos</h2>
+    <div class="mod-nota">Depois de <b>24 horas</b> da última mensagem do cliente, o WhatsApp só deixa a ACM falar com ele usando um <b>modelo aprovado pela Meta</b>. Crie o modelo aqui, envie para aprovação (costuma levar de minutos a 24 horas) e depois use-o na conversa ou para chamar um número novo. Quando o cliente responder, a conversa volta ao normal.<br>
+    <b>Categorias da Meta:</b> <b>Utilidade</b> — avisos sobre algo que o cliente já fez ou pediu (matrícula, pagamento, retorno de contato); <b>Marketing</b> — novidades, convites, campanhas e promoções; <b>Autenticação</b> — códigos de verificação (só aparecem se vierem do WhatsApp Manager). A Meta cobra por conversa iniciada pela empresa, com preço diferente por categoria.</div>
+    <div class="mod-cats" id="modCats"></div>
+    <div class="toolbar">
+      <input class="busca" id="modBusca" type="search" placeholder="Buscar modelo…">
+      <select id="modCx"></select>
+      <select id="modSt"></select>
+      <span style="flex:1"></span>
+      <button class="btn" id="modSinc" title="Traz da Meta os modelos e o status de aprovação">↻ Sincronizar com a Meta</button>
+      <button class="btn" id="modEnviarNovo">✉ Enviar para um número</button>
+      <button class="btn prim" id="modNovo">+ Novo modelo</button>
+    </div>
+    <div class="mod-grade" id="modGrade"></div>
+  </div></section>
+
   <!-- CONFIGURAÇÕES -->
   <section class="pagina" id="p-configuracoes"><div class="rolagem">
     <h2>Configurações</h2>
@@ -585,11 +631,16 @@ var DEMO=(function(){
   function nid(){return 'd'+(++id);}
   var db={
     config:{unidades:['Lapa','Ilha'],boasVindas:'Olá! 👋 Bem-vindo(a) à ACM. Para começar, escolha a unidade:',escolhaDepartamento:'Ótimo! Agora escolha o setor com o qual deseja falar:',opcaoInvalida:'Não entendi. Responda apenas com o número de uma das opções.',fila:'Obrigado! Você está na fila e logo um atendente vai falar com você.',atendenteAssumiu:'Você agora está falando com {atendente}, do setor {departamento}.',finalizacao:'Seu atendimento foi finalizado. Obrigado pelo contato!',pesquisaAtiva:true,pesquisa:'Como você avalia este atendimento? Responda de 1 (ruim) a 5 (ótimo).',agradecimentoPesquisa:'Obrigado pela avaliação! 💙',distribuicaoAutomatica:true,alertaEsperaMin:30,boasVindasUnidade:'Olá! 👋 Bem-vindo(a) à ACM {unidade}.'},
-    conexoes:[{canal:'meta',_id:1,perfil:'@acmrio',pageId:'101000000000001',instagramId:'178400000000001',unidade:'',ativo:true,status:'online',detalhe:'Página: ACM Rio · Instagram: @acmrio',verificadoEm:new Date(),temToken:true},{canal:'meta',_id:2,perfil:'@acmriolapa',pageId:'101000000000002',instagramId:'178400000000002',unidade:'Lapa',ativo:true,status:'online',detalhe:'Página: ACM Lapa · Instagram: @acmriolapa',verificadoEm:new Date(),temToken:true},{canal:'meta',_id:3,perfil:'@acmrioilha',pageId:'101000000000003',instagramId:'',unidade:'Ilha',ativo:true,status:'offline',detalhe:'Error validating access token: Session has expired.',verificadoEm:new Date(),temToken:true},{_id:5,perfil:'WhatsApp Lapa',canal:'whatsapp',phoneId:'109000000000001',unidade:'Lapa',ativo:true,status:'online',detalhe:'ACM Lapa · +55 21 3000-0001',verificadoEm:new Date(),temToken:true},{_id:6,perfil:'WhatsApp Ilha',canal:'whatsapp',phoneId:'109000000000002',unidade:'Ilha',ativo:true,status:'offline',detalhe:'(#100) Object with ID does not exist',verificadoEm:new Date(),temToken:false,usaTokenRailway:true},{canal:'meta',_id:4,perfil:'@acmrio.araras',pageId:'',instagramId:'',unidade:'',ativo:true,status:'pendente',detalhe:'',verificadoEm:null,temToken:false}],
+    conexoes:[{canal:'meta',_id:1,perfil:'@acmrio',pageId:'101000000000001',instagramId:'178400000000001',unidade:'',ativo:true,status:'online',detalhe:'Página: ACM Rio · Instagram: @acmrio',verificadoEm:new Date(),temToken:true},{canal:'meta',_id:2,perfil:'@acmriolapa',pageId:'101000000000002',instagramId:'178400000000002',unidade:'Lapa',ativo:true,status:'online',detalhe:'Página: ACM Lapa · Instagram: @acmriolapa',verificadoEm:new Date(),temToken:true},{canal:'meta',_id:3,perfil:'@acmrioilha',pageId:'101000000000003',instagramId:'',unidade:'Ilha',ativo:true,status:'offline',detalhe:'Error validating access token: Session has expired.',verificadoEm:new Date(),temToken:true},{_id:5,perfil:'WhatsApp Lapa',canal:'whatsapp',phoneId:'109000000000001',wabaId:'102000000000001',unidade:'Lapa',ativo:true,status:'online',detalhe:'ACM Lapa · +55 21 3000-0001',verificadoEm:new Date(),temToken:true},{_id:6,perfil:'WhatsApp Ilha',canal:'whatsapp',phoneId:'109000000000002',wabaId:'102000000000002',unidade:'Ilha',ativo:true,status:'offline',detalhe:'(#100) Object with ID does not exist',verificadoEm:new Date(),temToken:false,usaTokenRailway:true},{canal:'meta',_id:4,perfil:'@acmrio.araras',pageId:'',instagramId:'',unidade:'',ativo:true,status:'pendente',detalhe:'',verificadoEm:null,temToken:false}],
     deps:(function(){var l=[],i=0;['Lapa','Ilha'].forEach(function(u){[['secretaria','Secretaria'],['financeiro','Financeiro'],['esportes','Esportes'],['eventos','Eventos']].forEach(function(p){l.push({_id:'dp'+(++i),chave:u.toLowerCase()+'-'+p[0],nome:p[1],unidade:u,ativo:true});});});l.push({_id:'dp9',chave:'ilha-natacao',nome:'Natação',unidade:'Ilha',ativo:true});return l;})(),
     ats:[{_id:'at1',nome:'Ana Lima (você)',email:'ana@acm.org.br',perfil:'admin',departamentos:'lapa-secretaria,lapa-financeiro,lapa-esportes,lapa-eventos,ilha-secretaria,ilha-financeiro,ilha-esportes,ilha-eventos,ilha-natacao',unidades:'Lapa,Ilha',online:true,ativo:true},{_id:'at2',nome:'Carlos Mendes',email:'carlos@acm.org.br',perfil:'atendente',departamentos:'lapa-financeiro,lapa-secretaria',unidades:'Lapa',online:false,ativo:true},{_id:'at3',nome:'Juliana Rocha',email:'juliana@acm.org.br',perfil:'atendente',departamentos:'ilha-esportes,ilha-eventos,ilha-natacao',unidades:'Ilha',online:true,ativo:true},{_id:'at4',nome:'Renata Alves',email:'renata@acm.org.br',perfil:'supervisor',departamentos:'lapa-secretaria,lapa-financeiro,lapa-esportes,lapa-eventos',unidades:'Lapa',online:true,ativo:true}],
     resp:[{_id:'r1',atalho:'ola',texto:'Olá! Em que posso ajudar?',departamento:''},{_id:'r2',atalho:'horario',texto:'Funcionamos de segunda a sexta, das 6h às 22h, e aos sábados das 8h às 14h.',departamento:''},{_id:'r3',atalho:'boleto',texto:'Vou gerar a segunda via do seu boleto e envio aqui em instantes.',departamento:'lapa-financeiro'},{_id:'r4',atalho:'matricula',texto:'Para a matrícula precisamos de documento com foto, CPF e comprovante de residência.',departamento:'lapa-secretaria'}],
-    convs:[],msgs:[]
+    convs:[],msgs:[],
+    modelos:[{_id:'md1',conexaoId:5,nome:'retorno_contato',categoria:'UTILITY',assunto:'Retorno de contato',idioma:'pt_BR',corpo:'Olá, {{1}}! Aqui é da ACM Rio. Estamos retornando o seu contato sobre {{2}}. Podemos continuar por aqui?',rodape:'ACM Rio',exemplos:['Maria','a matrícula na natação'],status:'APPROVED',metaId:'demo1',motivo:''},
+      {_id:'md2',conexaoId:5,nome:'lembrete_pagamento',categoria:'UTILITY',assunto:'Financeiro',idioma:'pt_BR',corpo:'Olá, {{1}}. Lembramos que a mensalidade com vencimento em {{2}} ainda está em aberto. Se já pagou, desconsidere esta mensagem.',rodape:'ACM Rio · Financeiro',exemplos:['João','10/01'],status:'APPROVED',metaId:'demo2',motivo:''},
+      {_id:'md3',conexaoId:5,nome:'colonia_ferias_2027',categoria:'MARKETING',assunto:'Eventos',idioma:'pt_BR',corpo:'Oi, {{1}}! As inscrições para a Colônia de Férias da ACM Lapa estão abertas. Quer receber a programação?',rodape:'Responda SAIR para não receber mais',exemplos:['Ana'],status:'PENDING',metaId:'demo3',motivo:''},
+      {_id:'md4',conexaoId:6,nome:'promo_natacao',categoria:'MARKETING',assunto:'Esportes',idioma:'pt_BR',corpo:'Olá, {{1}}! Matrícula na natação com 50% de desconto só esta semana!',rodape:'',exemplos:['Carlos'],status:'REJECTED',metaId:'demo4',motivo:'O conteúdo parece promocional demais para a categoria escolhida. Revise o texto.'},
+      {_id:'md5',conexaoId:6,nome:'aviso_feriado',categoria:'UTILITY',assunto:'Avisos',idioma:'pt_BR',corpo:'Olá, {{1}}. Informamos que a ACM Ilha funcionará em horário especial no feriado: {{2}}.',rodape:'ACM Rio',exemplos:['Paula','7h às 16h'],status:'RASCUNHO',metaId:'',motivo:''}]
   };
   function msg(c,dir,autor,texto,anexo,min){var m={_id:nid(),conversaId:c._id,direcao:dir,autor:autor,texto:texto||'',anexoUrl:anexo?anexo.url:'',anexoTipo:anexo?anexo.tipo:'',anexoNome:anexo?anexo.nome:'',data:new Date(min!=null?agora-min*60000:Date.now())};db.msgs.push(m);c.ultimaMensagem=anexo?'📎 '+anexo.nome:(texto||'').slice(0,120);c.atualizadaEm=m.data;if(dir==='entrada')c.naoLidas=(c.naoLidas||0)+1;return m;}
   function log(c,t){c.historico=(c.historico?c.historico+'\n':'')+new Date().toLocaleString('pt-BR')+' — '+t;msg(c,'sistema','Sistema',t);}
@@ -609,8 +660,8 @@ var DEMO=(function(){
   msg(c3,'entrada','Fernanda Alves','Vocês alugam o salão para festas?',null,25);msg(c3,'saida','Juliana Rocha','Alugamos sim! Para qual data seria?',null,20);msg(c3,'entrada','Fernanda Alves','15 de janeiro',null,5);
   var c4=conv('Visitante WhatsApp','whatsapp','5521999990004','menu_departamento','Lapa','',null,2);
   msg(c4,'entrada','Visitante WhatsApp','Olá',null,2);msg(c4,'saida','Robô','Ótimo! Agora escolha o setor:\n1 - Esportes\n2 - Eventos\n3 - Financeiro\n4 - Secretaria',null,2);
-  var c5=conv('Roberto Dias','whatsapp','5521999990005','finalizada','Lapa','lapa-secretaria',db.ats[0],300,5);
-  msg(c5,'entrada','Roberto Dias','Quero fazer matrícula',null,300);msg(c5,'saida','Ana Lima (você)','Para a matrícula precisamos de documento com foto, CPF e comprovante de residência.',null,295);
+  var c5=conv('Roberto Dias','whatsapp','5521999990005','finalizada','Lapa','lapa-secretaria',db.ats[0],2900,5);c5.conexaoId=5;c5.conexao='WhatsApp Lapa';
+  msg(c5,'entrada','Roberto Dias','Quero fazer matrícula',null,2900);msg(c5,'saida','Ana Lima (você)','Para a matrícula precisamos de documento com foto, CPF e comprovante de residência.',null,2895);
   var c6=conv('Patrícia Nunes','instagram','ig_2006','finalizada','Ilha','ilha-esportes',db.ats[2],1500,4);
   msg(c6,'entrada','Patrícia Nunes','Tem vaga no vôlei?',null,1500);
   var c7=conv('Luiz Costa','facebook','fb_1007','finalizada','Lapa','lapa-financeiro',db.ats[1],3000,3);
@@ -636,7 +687,28 @@ var DEMO=(function(){
   var acoes={
     iniciar:function(){return {eu:db.ats[0],departamentos:db.deps,config:db.config,atendentes:db.ats,respostas:db.resp,minhasUnidades:db.config.unidades};},
     conversas:function(d){return db.convs.filter(function(c){return d.finalizadas?c.status==='finalizada':abertos(c.status);}).sort(function(a,b){return b.atualizadaEm-a.atualizadaEm;});},
-    mensagens:function(d){var c=get(d.conversaId);c.naoLidas=0;return {conversa:c,mensagens:db.msgs.filter(function(m){return m.conversaId===c._id;})};},
+    mensagens:function(d){var c=get(d.conversaId);c.naoLidas=0;var ms=db.msgs.filter(function(m){return m.conversaId===c._id;});
+      var ult=db.msgs.filter(function(m){return m.direcao==='entrada'&&db.convs.some(function(x){return x._id===m.conversaId&&x.externoId===c.externoId;});}).map(function(m){return +new Date(m.data);}).sort().pop();
+      return {conversa:c,mensagens:ms,janela:c.canal==='whatsapp'?{aplica:true,aberta:!!ult&&Date.now()-ult<864e5,ultimaEntrada:ult?new Date(ult):null}:{aplica:false,aberta:true}};},
+    modelos:function(){return {modelos:db.modelos.map(function(m){var cx=db.conexoes.filter(function(x){return x._id===m.conexaoId;})[0]||{};return Object.assign({},m,{conexao:cx.perfil,unidade:cx.unidade});}),
+      conexoes:db.conexoes.filter(function(x){return x.canal==='whatsapp';}).map(function(x){return {_id:x._id,perfil:x.perfil,unidade:x.unidade,temPhone:true,temWaba:!!x.wabaId,temToken:true};})};},
+    salvarModelo:function(d){var nome=String(d.nome||'').trim();if(!/^[a-z0-9_]+$/.test(nome))throw new Error('Nome do modelo: use só letras minúsculas, números e _ (ex.: retorno_matricula).');if(!String(d.corpo||'').trim())throw new Error('Escreva o texto do modelo.');
+      var vs=varsDe(d.corpo);if((d.exemplos||[]).slice(0,vs.length).filter(Boolean).length<vs.length)throw new Error('Dê um exemplo para cada variável (a Meta usa os exemplos para aprovar o modelo).');
+      var m=d._id?db.modelos.filter(function(x){return x._id===d._id;})[0]:null;if(!m){m={_id:nid(),status:'RASCUNHO',metaId:'',motivo:'',idioma:'pt_BR',criadoPor:db.ats[0].nome};db.modelos.push(m);}
+      Object.assign(m,{conexaoId:Number(d.conexaoId)||m.conexaoId,nome:nome,categoria:d.categoria,assunto:d.assunto||'',corpo:d.corpo,rodape:d.rodape||'',exemplos:(d.exemplos||[]).slice(0,vs.length)});return m;},
+    enviarModeloAprovacao:function(d){var m=db.modelos.filter(function(x){return x._id===d.id;})[0];m.status='PENDING';m.metaId='demo'+m._id;m.motivo='';return m;},
+    sincronizarModelos:function(){var n=0;db.modelos.forEach(function(m){if(m.status==='PENDING'){m.status='APPROVED';n++;}});return {total:db.modelos.length,erros:[]};},
+    excluirModelo:function(d){db.modelos=db.modelos.filter(function(x){return x._id!==d.id;});return true;},
+    enviarModelo:function(d){var m=db.modelos.filter(function(x){return x._id===d.modeloId;})[0];if(!m||m.status!=='APPROVED')throw new Error('Só modelos aprovados pela Meta podem ser enviados.');
+      var vals=d.valores||[];if(vals.slice(0,varsDe(m.corpo).length).some(function(v){return !String(v).trim();})||vals.length<varsDe(m.corpo).length)throw new Error('Preencha todas as variáveis do modelo.');
+      var c=d.conversaId?get(d.conversaId):null,nova=false,cx=db.conexoes.filter(function(x){return x._id===m.conexaoId;})[0]||{};
+      if(!c){var t=String(d.telefone||'').replace(/\D/g,'');if(t.length<10)throw new Error('Informe o celular com DDD, por exemplo (21) 99999-0000.');if(t.length<12)t='55'+t;
+        c=db.convs.filter(function(x){return x.externoId===t&&x.status!=='finalizada';})[0];}
+      if(!c||c.status==='finalizada'){var dep=c?c.departamento:(d.departamento||''),uni=dep?(db.deps.filter(function(x){return x.chave===dep;})[0]||{}).unidade:cx.unidade;
+        c=conv(c?c.clienteNome:(d.nome||'Cliente'),'whatsapp',c?c.externoId:'55'+String(d.telefone).replace(/\D/g,'').replace(/^55/,''),'em_atendimento',uni,dep,db.ats[0],0);c.conexaoId=m.conexaoId;c.conexao=cx.perfil;nova=true;}
+      var txtM=m.corpo.replace(/\{\{\s*(\d+)\s*\}\}/g,function(_,x){return vals[x-1];})+(m.rodape?'\n\n'+m.rodape:'');
+      msg(c,'saida',db.ats[0].nome,txtM);msg(c,'sistema','Sistema','📋 Modelo "'+m.nome+'" enviado por '+db.ats[0].nome+(nova?' (nova conversa)':'')+'. A conversa continua quando o cliente responder.');
+      return {conversaId:c._id,nova:nova};},
     enviar:function(d){var c=get(d.conversaId),an=null;if(d.arquivo){an={url:'data:'+d.arquivo.mime+';base64,'+d.arquivo.base64,tipo:d.arquivo.tipo,nome:d.arquivo.nome};}if(!c.atendenteId)atribuir(c,db.ats[0]);var m=msg(c,'saida',db.ats[0].nome,d.texto,an);var lc=c;setTimeout(function(){if(lc.status==='em_atendimento'&&Math.random()<.5){msg(lc,'entrada',lc.clienteNome,'Obrigado! 👍');}},4000);return m;},
     assumir:function(d){return atribuir(get(d.conversaId),db.ats[0]);},
     transferir:function(d){var c=get(d.conversaId);if(d.atendenteId&&d.departamento===c.departamento&&c.status==='em_atendimento'){var na=db.ats.filter(function(a){return a._id===d.atendenteId;})[0],ant=c.atendenteNome;c.atendenteId=na._id;c.atendenteNome=na.nome;log(c,db.ats[0].nome+' transferiu o atendimento de '+ant+' para '+na.nome+'.');msg(c,'saida','Robô',tpl(db.config.atendenteAssumiu,{atendente:na.nome,departamento:(db.deps.filter(function(x){return x.chave===c.departamento;})[0]||{}).nome}));return c;}c.filaDesde=new Date();c.departamento=d.departamento;c.unidade=(db.deps.filter(function(x){return x.chave===d.departamento;})[0]||{}).unidade||c.unidade;c.status='fila';c.atendenteId='';c.atendenteNome='';log(c,db.ats[0].nome+' transferiu para '+nomeDep(d.departamento)+'.');msg(c,'saida','Robô','Estou transferindo você para o setor '+nomeDep(d.departamento)+'. Aguarde um instante.');if(d.atendenteId)return atribuir(c,db.ats.filter(function(a){return a._id===d.atendenteId;})[0]);return distribuir(c)||c;},
@@ -664,7 +736,7 @@ var DEMO=(function(){
     conexoes:function(){return {conexoes:db.conexoes};},
     salvarConexao:function(d){var c=db.conexoes.filter(function(x){return x._id===d._id;})[0];if(!c){c={_id:nid(),canal:d.canal,status:'pendente',detalhe:'',temToken:false};db.conexoes.push(c);}
       var perfil=String(d.perfil||'').trim();if(c.canal!=='whatsapp'){perfil=perfil.toLowerCase();if(perfil&&perfil[0]!=='@')perfil='@'+perfil;}
-      Object.assign(c,{perfil:perfil,unidade:d.unidade,pageId:d.pageId||'',instagramId:d.instagramId||'',phoneId:d.phoneId||'',ativo:d.ativo});if(d.token)c.temToken=true;
+      Object.assign(c,{perfil:perfil,unidade:d.unidade,pageId:d.pageId||'',instagramId:d.instagramId||'',phoneId:d.phoneId||'',wabaId:d.wabaId||'',ativo:d.ativo});if(d.token)c.temToken=true;
       c.status=(c.canal==='whatsapp'?c.phoneId:c.pageId&&c.temToken)?'online':'offline';c.detalhe=c.status==='online'?'Demonstração: conexão simulada':(c.canal==='whatsapp'?'Falta o Phone Number ID.':'Falta o ID da Página ou o token.');c.verificadoEm=new Date();return c;},
     testarConexao:function(d){var c=db.conexoes.filter(function(x){return x._id===d.id;})[0];c.verificadoEm=new Date();return c;},
     salvarFoto:function(d){var a=db.ats.filter(function(x){return x._id===(d.atendenteId||db.ats[0]._id);})[0];a.foto=d.foto;return {_id:a._id,foto:d.foto};},
@@ -799,7 +871,7 @@ function abrir(id,silencioso){
     if(E.sel!==id)return;
     var c=r.conversa,area=$('mensagens'),noFim=area.scrollHeight-area.scrollTop-area.clientHeight<60;
     if(silencioso&&!trocou&&r.mensagens.length===E.msgs.length&&c.status===(E.conv||{}).status)return;
-    E.conv=c;E.msgs=r.mensagens;
+    E.conv=c;E.msgs=r.mensagens;E.janela=r.janela||{aplica:false,aberta:true};desenharJanela(c);
     $('chatTopo').style.display='flex';$('compor').style.display=c.status==='finalizada'?'none':'block';
     $('cNome').textContent=c.clienteNome;$('cEtqs').innerHTML=etqCanal(c.canal)+(c.conexao?'<span class="etq perfil">'+esc(c.conexao)+'</span>':'')+etqStatus(c.status)+'<span class="suave pequeno">· Protocolo #'+esc(c._id)+'</span>';
     $('bAssumir').style.display=c.atendenteId===E.eu._id||c.status==='finalizada'?'none':'';
@@ -979,13 +1051,14 @@ function formConexao(c){
   var tok='<div class="campo"><label>'+(c.temToken?'Token (deixe em branco para manter o atual)':wa?'Token de acesso (opcional: sem ele, usa o WHATSAPP_TOKEN do Railway)':'Token da Página (Page Access Token)')+'</label><input id="mToken" type="password" autocomplete="off"></div>';
   var campos=wa?
     '<div class="campo"><label>Nome do número</label><input id="mPerfilCx" placeholder="WhatsApp Lapa" value="'+esc(c.perfil||'')+'"></div>'+uni+
-    '<div class="campo"><label>Phone Number ID (WhatsApp Manager → API)</label><input id="mPhone" inputmode="numeric" value="'+esc(c.phoneId||'')+'"></div>'+tok
+    '<div class="campo"><label>Phone Number ID (WhatsApp Manager → API)</label><input id="mPhone" inputmode="numeric" value="'+esc(c.phoneId||'')+'"></div>'+
+    '<div class="campo"><label>ID da conta do WhatsApp Business — WABA (para a Biblioteca de modelos)</label><input id="mWaba" inputmode="numeric" value="'+esc(c.wabaId||'')+'"></div>'+tok
    :'<div class="campo"><label>Perfil</label><input id="mPerfilCx" placeholder="@acmrio" value="'+esc(c.perfil||'')+'"></div>'+uni+
     '<div class="campo"><label>ID da Página do Facebook</label><input id="mPage" inputmode="numeric" value="'+esc(c.pageId||'')+'"></div>'+
     '<div class="campo"><label>ID da conta do Instagram (preenchido sozinho ao testar, se vazio)</label><input id="mIg" inputmode="numeric" value="'+esc(c.instagramId||'')+'"></div>'+tok;
   modal('<h3>'+(c._id?'Editar':'Novo')+(wa?' WhatsApp':' perfil')+'</h3>'+campos+'<label class="check"><input type="checkbox" id="mAtivoCx"'+(c.ativo?' checked':'')+'> Ativo</label>',function(){
     var d={_id:c._id,canal:c.canal||'meta',perfil:$('mPerfilCx').value,unidade:$('mUniCx').value,token:$('mToken').value,ativo:$('mAtivoCx').checked};
-    if(wa)d.phoneId=$('mPhone').value;else{d.pageId=$('mPage').value;d.instagramId=$('mIg').value;}
+    if(wa){d.phoneId=$('mPhone').value;d.wabaId=$('mWaba').value;}else{d.pageId=$('mPage').value;d.instagramId=$('mIg').value;}
     return api('salvarConexao',d).then(function(n){atualizarCx(n);aviso(n.status==='online'?'Conexão salva e conectada.':'Conexão salva. '+(n.detalhe||''),n.status!=='online');});});
 }
 
@@ -1124,6 +1197,139 @@ function modal(html,confirmar,rotulo,largo){
 function fechar(){$('fundoModal').style.display='none';}
 $('fundoModal').addEventListener('click',function(e){if(e.target===this)fechar();});
 
+// =================== Biblioteca de modelos (WhatsApp) ===================
+var MOD={dados:null,cat:'',CATS:{UTILITY:'Utilidade',MARKETING:'Marketing',AUTHENTICATION:'Autenticação'},
+  ST:{RASCUNHO:'Rascunho',PENDING:'Em análise',APPROVED:'Aprovado',REJECTED:'Rejeitado',PAUSED:'Pausado',DISABLED:'Desativado',IN_APPEAL:'Em recurso'},
+  ASSUNTOS:['Matrícula','Financeiro','Retorno de contato','Eventos','Avisos','Esportes','Pesquisa de satisfação']};
+function varsDe(t){var n={};String(t||'').replace(/\{\{\s*(\d+)\s*\}\}/g,function(_,x){n[x]=1;return '';});return Object.keys(n).map(Number).sort(function(a,b){return a-b;});}
+function corpoModelo(m,valores){
+  var h=esc(m.corpo||'').replace(/\{\{\s*(\d+)\s*\}\}/g,function(_,x){var v=valores&&valores[x-1];return '<span class="var">'+(v?esc(v):'{{'+x+'}}')+'</span>';});
+  return '<div class="mod-corpo">'+(h||'<span class="suave">(sem texto)</span>')+(m.rodape?'<span class="rod">'+esc(m.rodape)+'</span>':'')+'</div>';
+}
+function desenharJanela(c){
+  var j=E.janela||{},fechada=j.aplica&&!j.aberta&&c.status!=='finalizada',av=$('janelaAviso');
+  $('bModelo').style.display=gestor()&&c.canal==='whatsapp'?'':'none';
+  av.style.display=fechada?'flex':'none';
+  if(fechada)av.innerHTML='<span>⏰ <b>Janela de 24 horas encerrada</b>'+(j.ultimaEntrada?' (última mensagem do cliente em '+dataHora(j.ultimaEntrada)+')':' (o cliente ainda não respondeu)')+'. O WhatsApp só aceita um <b>modelo aprovado</b>'+(gestor()?'.':': peça a um supervisor para enviar.')+'</span>'+(gestor()?'<button class="btn sm prim" id="bJanelaModelo">📋 Enviar modelo</button>':'');
+  txt.disabled=$('bEnviar').disabled=$('bAnexo').disabled=!!fechada;
+  txt.placeholder=fechada?'Aguardando o cliente responder ao modelo…':'Digite a mensagem… (use / para respostas rápidas)';
+  if(fechada&&gestor())$('bJanelaModelo').onclick=function(){modalEnviarModelo({conversa:c});};
+}
+$('bModelo').onclick=function(){if(E.conv)modalEnviarModelo({conversa:E.conv});};
+function carregarModelos(){
+  return api('modelos').then(function(d){MOD.dados=d;
+    $('modCx').innerHTML='<option value="">Todos os números</option>'+d.conexoes.map(function(c){return '<option value="'+c._id+'">'+esc(c.perfil)+'</option>';}).join('');
+    $('modSt').innerHTML='<option value="">Todos os status</option>'+Object.keys(MOD.ST).map(function(k){return '<option value="'+k+'">'+MOD.ST[k]+'</option>';}).join('');
+    desenharModelos();}).catch(function(e){aviso(e.message,true);});
+}
+function desenharModelos(){
+  var d=MOD.dados;if(!d)return;
+  var cx=$('modCx').value,st=$('modSt').value,b=$('modBusca').value.trim().toLowerCase();
+  var base=d.modelos.filter(function(m){return (!cx||String(m.conexaoId)===cx)&&(!st||m.status===st)&&(!b||(m.nome+' '+m.assunto+' '+m.corpo).toLowerCase().indexOf(b)>=0);});
+  var cont={'':base.length};Object.keys(MOD.CATS).forEach(function(k){cont[k]=base.filter(function(m){return m.categoria===k;}).length;});
+  $('modCats').innerHTML=[['','Todas']].concat(Object.keys(MOD.CATS).map(function(k){return [k,MOD.CATS[k]];})).map(function(x){return '<button data-cat="'+x[0]+'" class="'+(MOD.cat===x[0]?'ativo':'')+'">'+x[1]+'<small>'+cont[x[0]]+'</small></button>';}).join('');
+  var l=base.filter(function(m){return !MOD.cat||m.categoria===MOD.cat;});
+  if(!d.conexoes.length){$('modGrade').innerHTML='<div class="vazio">Nenhum número de WhatsApp disponível. O administrador cadastra em <b>Conexões</b>.</div>';return;}
+  $('modGrade').innerHTML=l.length?l.map(function(m){
+    var editavel=m.status==='RASCUNHO'||m.status==='REJECTED';
+    return '<div class="mod-card"><div class="mod-topo"><b>'+esc(m.nome)+'</b><span class="st-mod '+esc(m.status)+'">'+esc(MOD.ST[m.status]||m.status)+'</span></div>'+
+      '<div><span class="etq">'+esc(MOD.CATS[m.categoria]||m.categoria)+'</span>'+(m.assunto?'<span class="etq">'+esc(m.assunto)+'</span>':'')+'<span class="suave pequeno">'+esc(m.conexao)+' · '+esc(m.idioma)+'</span></div>'+
+      corpoModelo(m)+(m.motivo?'<div class="mod-motivo">Motivo da rejeição: '+esc(m.motivo)+'</div>':'')+
+      '<div class="mod-acoes">'+(m.status==='APPROVED'?'<button class="btn sm prim" data-mod-enviar="'+m._id+'">✉ Enviar</button>':'')+
+      (editavel?'<button class="btn sm" data-mod-editar="'+m._id+'">Editar</button><button class="btn sm ok" data-mod-aprovar="'+m._id+'">Enviar para aprovação</button>':'')+
+      '<button class="btn sm ghost perigo" data-mod-excluir="'+m._id+'">Excluir</button></div></div>';
+  }).join(''):'<div class="vazio">Nenhum modelo'+(MOD.cat?' nesta categoria':'')+'. Clique em <b>+ Novo modelo</b> ou em <b>Sincronizar com a Meta</b> para trazer os que já existem no WhatsApp Manager.</div>';
+}
+function modeloPorId(id){return MOD.dados.modelos.filter(function(m){return String(m._id)===String(id);})[0];}
+$('modCats').addEventListener('click',function(e){var b=e.target.closest('[data-cat]');if(!b)return;MOD.cat=b.dataset.cat;desenharModelos();});
+['modCx','modSt'].forEach(function(id){$(id).onchange=desenharModelos;});$('modBusca').oninput=desenharModelos;
+$('modNovo').onclick=function(){editarModelo(null);};
+$('modEnviarNovo').onclick=function(){modalEnviarModelo({});};
+$('modSinc').onclick=function(){var b=this;b.disabled=true;api('sincronizarModelos',{}).then(function(r){aviso(r.total+' modelo(s) atualizado(s) da Meta.'+(r.erros.length?' Atenção: '+r.erros.join(' | '):''),!!r.erros.length);return carregarModelos();}).catch(function(e){aviso(e.message,true);}).then(function(){b.disabled=false;});};
+$('modGrade').addEventListener('click',function(e){
+  var t=e.target.closest('button');if(!t)return;
+  if(t.dataset.modEditar)editarModelo(modeloPorId(t.dataset.modEditar));
+  if(t.dataset.modEnviar)modalEnviarModelo({modelo:modeloPorId(t.dataset.modEnviar)});
+  if(t.dataset.modAprovar){t.disabled=true;api('enviarModeloAprovacao',{id:t.dataset.modAprovar}).then(function(m){aviso(m.status==='APPROVED'?'Modelo aprovado pela Meta!':'Modelo enviado. A Meta costuma responder em minutos (até 24 horas). Use "Sincronizar" para ver o resultado.');return carregarModelos();}).catch(function(e){aviso(e.message,true);t.disabled=false;});}
+  if(t.dataset.modExcluir){var m=modeloPorId(t.dataset.modExcluir);modal('<h3>Excluir o modelo "'+esc(m.nome)+'"?</h3><p>'+(m.metaId?'Ele também será apagado da conta do WhatsApp na Meta, e o mesmo nome só pode ser usado de novo depois de 30 dias.':'O rascunho será apagado.')+'</p>',function(){return api('excluirModelo',{id:m._id}).then(function(){aviso('Modelo excluído.');return carregarModelos();});},'Excluir');}
+});
+function editarModelo(m){
+  var d=MOD.dados,novo=!m;m=m||{conexaoId:(d.conexoes[0]||{})._id,categoria:'UTILITY',idioma:'pt_BR',corpo:'',rodape:'ACM Rio',exemplos:[],assunto:''};
+  var enviado=!!m.metaId;
+  modal('<h3>'+(novo?'Novo modelo':'Editar modelo')+'</h3><div class="mod-form">'+
+    '<div class="campo"><label>Número de WhatsApp</label><select id="mdCx"'+(novo?'':' disabled')+'>'+d.conexoes.map(function(c){return '<option value="'+c._id+'"'+(String(c._id)===String(m.conexaoId)?' selected':'')+'>'+esc(c.perfil)+(c.temWaba?'':' (falta o ID da conta WhatsApp Business)')+'</option>';}).join('')+'</select></div>'+
+    '<div class="campo"><label>Categoria</label><select id="mdCat"><option value="UTILITY">Utilidade — avisos sobre algo que o cliente pediu</option><option value="MARKETING">Marketing — novidades, convites e promoções</option></select></div>'+
+    '<div class="campo"><label>Nome do modelo (minúsculas, números e _)</label><input id="mdNome" maxlength="512" placeholder="retorno_matricula" value="'+esc(m.nome||'')+'"'+(enviado?' disabled':'')+'></div>'+
+    '<div class="campo"><label>Assunto (para organizar a biblioteca)</label><input id="mdAss" list="mdAssLista" maxlength="40" placeholder="Matrícula" value="'+esc(m.assunto||'')+'"><datalist id="mdAssLista">'+MOD.ASSUNTOS.map(function(a){return '<option value="'+esc(a)+'">';}).join('')+'</datalist></div>'+
+    '<div class="campo inteiro"><label>Texto da mensagem — use {{1}}, {{2}}… para partes que mudam (ex.: nome do cliente)</label><textarea id="mdCorpo" rows="5" maxlength="1024" placeholder="Olá, {{1}}! Aqui é da ACM Rio. Estamos retornando o seu contato sobre {{2}}. Podemos ajudar?">'+esc(m.corpo||'')+'</textarea>'+
+    '<div style="display:flex;justify-content:space-between;margin-top:4px"><button class="btn sm" id="mdVar" type="button">+ Variável</button><small class="suave" id="mdConta"></small></div></div>'+
+    '<div class="campo inteiro" id="mdEx"></div>'+
+    '<div class="campo inteiro"><label>Rodapé (opcional, até 60 caracteres)</label><input id="mdRod" maxlength="60" value="'+esc(m.rodape||'')+'"></div>'+
+    '<div class="campo inteiro"><label>Prévia</label><div id="mdPrev"></div></div></div>',
+  function(){
+    var ex=[].map.call(document.querySelectorAll('#mdEx input'),function(i){return i.value;});
+    return api('salvarModelo',{_id:m._id,conexaoId:$('mdCx').value,categoria:$('mdCat').value,nome:$('mdNome').value,assunto:$('mdAss').value,idioma:m.idioma||'pt_BR',corpo:$('mdCorpo').value,rodape:$('mdRod').value,exemplos:ex})
+      .then(function(){aviso('Modelo salvo como rascunho. Clique em "Enviar para aprovação" quando estiver pronto.');return carregarModelos();});
+  },'Salvar rascunho',true);
+  $('mdCat').value=m.categoria==='MARKETING'?'MARKETING':'UTILITY';
+  var exAtuais=(m.exemplos||[]).slice();
+  function atualizar(){
+    [].forEach.call(document.querySelectorAll('#mdEx input'),function(i,k){exAtuais[k]=i.value;});
+    var vs=varsDe($('mdCorpo').value);
+    $('mdEx').innerHTML=vs.length?'<label>Exemplo de cada variável (obrigatório para a Meta aprovar)</label>'+vs.map(function(v,k){return '<input style="margin-bottom:6px" data-k="'+k+'" placeholder="Exemplo para {{'+v+'}}" value="'+esc(exAtuais[k]||'')+'">';}).join(''):'';
+    $('mdConta').textContent=$('mdCorpo').value.length+'/1024';prev();
+  }
+  function prev(){var ex=[].map.call(document.querySelectorAll('#mdEx input'),function(i){return i.value;});$('mdPrev').innerHTML=corpoModelo({corpo:$('mdCorpo').value,rodape:$('mdRod').value},ex);}
+  $('mdCorpo').oninput=atualizar;$('mdRod').oninput=prev;$('mdEx').oninput=prev;
+  $('mdNome').oninput=function(){var p=this.selectionStart;this.value=this.value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\s-]+/g,'_').replace(/[^a-z0-9_]/g,'');this.selectionStart=this.selectionEnd=p;};
+  $('mdVar').onclick=function(){var t=$('mdCorpo'),n=varsDe(t.value).length+1,i=t.selectionStart||t.value.length;t.value=t.value.slice(0,i)+'{{'+n+'}}'+t.value.slice(i);t.focus();atualizar();};
+  atualizar();
+}
+function modalEnviarModelo(o){
+  var d0=MOD.dados?Promise.resolve(MOD.dados):api('modelos').then(function(d){MOD.dados=d;return d;});
+  d0.then(function(d){
+    var c=o.conversa,cxFixa=c&&c.conexaoId?String(c.conexaoId):(o.modelo?String(o.modelo.conexaoId):'');
+    var aprov=d.modelos.filter(function(m){return m.status==='APPROVED';});
+    if(!aprov.length){aviso('Ainda não há modelo aprovado. Crie um na Biblioteca de modelos e envie para aprovação da Meta.',true);if(!c)return;}
+    var primeiroNome=c?String(c.clienteNome||'').split(' ')[0]:'';
+    var cxs=d.conexoes.filter(function(x){return !cxFixa||String(x._id)===cxFixa;});
+    modal('<h3>Enviar modelo do WhatsApp</h3>'+
+      (c?'<p class="suave">Para <b>'+esc(c.clienteNome)+'</b> · '+esc(c.externoId)+(c.conexao?' · pelo número <b>'+esc(c.conexao)+'</b>':'')+'</p>':
+        '<div class="mod-form"><div class="campo"><label>Nome do cliente</label><input id="emNome" maxlength="80" placeholder="Maria Souza"></div>'+
+        '<div class="campo"><label>Celular com DDD</label><input id="emTel" inputmode="tel" placeholder="(21) 99999-0000"></div>'+
+        '<div class="campo"><label>Número de WhatsApp da ACM</label><select id="emCx">'+cxs.map(function(x){return '<option value="'+x._id+'">'+esc(x.perfil)+'</option>';}).join('')+'</select></div>'+
+        '<div class="campo"><label>Departamento (opcional)</label><select id="emDep"><option value="">Sem departamento</option>'+opcoesDeps('',true,E.minhasUnidades)+'</select></div></div>')+
+      '<div class="campo"><label>Modelo aprovado</label><select id="emMod"></select></div><div id="emVars"></div>'+
+      '<div class="campo"><label>Como o cliente vai receber</label><div id="emPrev"></div></div>'+
+      '<p class="suave pequeno">Quando o cliente responder, a janela de 24 horas reabre e a conversa segue normalmente na central. A Meta cobra por conversa iniciada pela empresa.</p>',
+    function(){
+      var vals=[].map.call(document.querySelectorAll('#emVars input'),function(i){return i.value;});
+      var p={modeloId:$('emMod').value,valores:vals};
+      if(c)p.conversaId=c._id;else{p.telefone=$('emTel').value;p.nome=$('emNome').value;p.departamento=$('emDep').value;}
+      if(!p.modeloId)throw new Error('Escolha um modelo aprovado.');
+      return api('enviarModelo',p).then(function(r){aviso(r.nova?'Modelo enviado. Uma nova conversa foi aberta.':'Modelo enviado.');irPara('atendimento');abrir(r.conversaId);atualizarConversas();});
+    },'Enviar',true);
+    function opcoes(){
+      var cx=c?cxFixa:$('emCx').value;
+      var l=aprov.filter(function(m){return !cx||String(m.conexaoId)===String(cx);});
+      $('emMod').innerHTML=l.length?l.map(function(m){return '<option value="'+m._id+'">'+esc((MOD.CATS[m.categoria]||m.categoria)+' · '+(m.assunto?m.assunto+' · ':'')+m.nome)+'</option>';}).join(''):'<option value="">Nenhum modelo aprovado para este número</option>';
+      if(o.modelo&&l.indexOf(o.modelo)>=0)$('emMod').value=o.modelo._id;
+      vars();
+    }
+    function vars(){
+      var m=modeloPorId($('emMod').value);
+      if(!m){$('emVars').innerHTML='';$('emPrev').innerHTML='';return;}
+      var vs=varsDe(m.corpo);
+      $('emVars').innerHTML=vs.map(function(v,k){var ini=k===0&&primeiroNome?primeiroNome:'';return '<div class="campo"><label>Valor de {{'+v+'}}'+(m.exemplos&&m.exemplos[k]?' — ex.: '+esc(m.exemplos[k]):'')+'</label><input data-k="'+k+'" value="'+esc(ini)+'"></div>';}).join('');
+      prev();
+    }
+    function prev(){var m=modeloPorId($('emMod').value);if(!m)return;var vals=[].map.call(document.querySelectorAll('#emVars input'),function(i){return i.value;});$('emPrev').innerHTML=corpoModelo(m,vals);}
+    $('emMod').onchange=vars;$('emVars').oninput=prev;
+    if(!c){$('emCx').onchange=opcoes;$('emNome').oninput=function(){var i=document.querySelector('#emVars input[data-k="0"]');if(i&&!i.dataset.mexeu){i.value=this.value.split(' ')[0];prev();}};$('emVars').addEventListener('input',function(e){e.target.dataset.mexeu=1;});}
+    opcoes();
+  }).catch(function(e){aviso(e.message,true);});
+}
+
 // =================== Telas trazidas do ACM Atende ===================
 function adm(){return E.eu&&E.eu.perfil==='admin';}
 function etqStatus(s){return '<span class="etq st-'+esc(s)+'">'+esc(STATUS[s]||s)+'</span>';}
@@ -1136,7 +1342,7 @@ function contarMenu(){
   $('navFila').textContent=fila;$('navFila').style.display=fila?'':'none';
   $('navMeus').textContent=meus;$('navMeus').style.display=meus?'':'none';
 }
-var TITULOS={visao:'Visão geral',atendimento:'Central de atendimento',conversas:'Conversas',clientes:'Clientes',atendentes:'Atendentes',departamentos:'Departamentos',respostas:'Respostas rápidas',automacoes:'Automações',horarios:'Horários de atendimento',relatorios:'Relatórios',usuarios:'Usuários',conexoes:'Conexões',configuracoes:'Configurações'};
+var TITULOS={visao:'Visão geral',atendimento:'Central de atendimento',conversas:'Conversas',clientes:'Clientes',atendentes:'Atendentes',departamentos:'Departamentos',respostas:'Respostas rápidas',modelos:'Biblioteca de modelos',automacoes:'Automações',horarios:'Horários de atendimento',relatorios:'Relatórios',usuarios:'Usuários',conexoes:'Conexões',configuracoes:'Configurações'};
 // Abre uma tela. "botao" é o item do menu clicado (há dois para a central: todos e meus atendimentos).
 function irPara(p,botao){
   botao=botao||document.querySelector('#menu button[data-p="'+p+'"]:not([data-aba])');
@@ -1148,7 +1354,7 @@ function irPara(p,botao){
   if(p==='relatorios')gerarRelatorio();if(p==='automacoes')carregarAutomacoes();if(p==='usuarios'||p==='departamentos')desenharUsuarios();
   if(p==='conexoes')carregarConexoes();if(p==='horarios')carregarHorarios();if(p==='respostas')desenharRespostas();
   if(p==='visao')carregarVisao();if(p==='conversas')carregarConversasTela();if(p==='clientes')carregarClientes();
-  if(p==='atendentes')carregarEquipe();if(p==='configuracoes')desenharConfiguracoes();
+  if(p==='atendentes')carregarEquipe();if(p==='modelos')carregarModelos();if(p==='configuracoes')desenharConfiguracoes();
 }
 function opcoesCanais(rotulo){return '<option value="">'+rotulo+'</option>'+Object.keys(CANAIS).map(function(k){return '<option value="'+k+'">'+CANAIS[k].nome+'</option>';}).join('');}
 function montarFiltrosTelas(){
