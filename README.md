@@ -59,6 +59,7 @@ Roda em **Node.js + PostgreSQL**, hospedado no **Railway** e com o código no **
 | `WHATSAPP_TOKEN` / `WHATSAPP_PHONE_ID` | p/ WhatsApp | Token permanente e Phone Number ID do WhatsApp Cloud API |
 | `META_PAGE_TOKEN` | p/ FB/IG | Token da Página do Facebook (com o Instagram profissional vinculado) |
 | `META_APP_SECRET` | recomendado | Valida a assinatura dos webhooks da Meta |
+| `WHATSAPP_APP_SECRET` | se o WhatsApp estiver em outro app | Chave secreta do app da Meta onde está o WhatsApp, quando não é o mesmo do Facebook/Instagram |
 | `PUBLIC_URL` | não | Endereço público (se não definido, usa o domínio do Railway) |
 
 Sem os tokens da Meta o painel funciona normalmente. As respostas para WhatsApp, Facebook e Instagram ficam só registradas no painel até os tokens serem configurados.

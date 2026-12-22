@@ -519,19 +519,23 @@ function verificarWebhook(req, res) {
   res.status(403).send('Token inválido');
 }
 
-function assinaturaValida(req) {
-  const segredo = process.env.META_APP_SECRET;
-  if (!segredo) return true; // validação opcional
-  const sig = req.headers['x-hub-signature-256'] || '';
-  const esperado = 'sha256=' + crypto.createHmac('sha256', segredo).update(req.rawBody || '').digest('hex');
-  return sig.length === esperado.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(esperado));
+// Aceita a assinatura de qualquer uma das chaves informadas. Sem META_APP_SECRET nem outra chave, a validação é opcional.
+function assinaturaValida(req, ...extras) {
+  const segredos = [process.env.META_APP_SECRET, ...extras].map(s => String(s || '').trim()).filter(Boolean);
+  if (!segredos.length) return true;
+  const sig = Buffer.from(String(req.headers['x-hub-signature-256'] || ''));
+  return segredos.some(segredo => {
+    const esperado = Buffer.from('sha256=' + crypto.createHmac('sha256', segredo).update(req.rawBody || '').digest('hex'));
+    return sig.length === esperado.length && crypto.timingSafeEqual(sig, esperado);
+  });
 }
 
 app.get('/webhooks/whatsapp', verificarWebhook);
 app.get('/webhooks/meta', verificarWebhook);
 
 app.post('/webhooks/whatsapp', async (req, res) => {
-  if (!assinaturaValida(req)) return res.sendStatus(401);
+  // O WhatsApp pode estar em outro app da Meta, com a sua própria chave secreta.
+  if (!assinaturaValida(req, process.env.WHATSAPP_APP_SECRET)) return res.sendStatus(401);
   res.send('EVENT_RECEIVED'); // responde já; a Meta reenvia se demorar
   try {
     for (const entry of req.body.entry || []) {
