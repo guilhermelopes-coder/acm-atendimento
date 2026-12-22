@@ -130,12 +130,6 @@ const banco = process.env.DATABASE_URL ? new (require('pg').Pool)({ connectionSt
   await acao('finalizar', { conversaId: cIlha._id }); await acao('finalizar', { conversaId: cGeral._id });
   await acao('excluir', { colecao: 'Conexoes', id: w1.j.dados._id }); await acao('excluir', { colecao: 'Conexoes', id: w2.j.dados._id });
 
-  // Assistente com IA (o servidor de teste roda sem ANTHROPIC_API_KEY)
-  ok(ini.j.dados.iaAtiva === !!process.env.ANTHROPIC_API_KEY, 'iniciar informa se a IA está configurada');
-  const sIa = await acao('sugerirResposta', { conversaId: c._id, rascunho: 'oi' });
-  if (!process.env.ANTHROPIC_API_KEY) ok(sIa.status === 400 && /ANTHROPIC_API_KEY/.test(sIa.j.erro), 'sugerir sem chave: aviso claro para configurar');
-  ok((await acao('sugerirResposta', { conversaId: 999999999 })).status === 404, 'sugerir em conversa inexistente: 404');
-
   // Horários de atendimento
   const hr = (await acao('horarios')).j.dados;
   ok(hr.horarios.unidades.Lapa.seg.inicio === '08:00' && hr.horarios.unidades.Lapa.sab.fim === '13:00' && !hr.horarios.unidades.Lapa.dom.aberto, 'horário padrão da Lapa (seg-sex 8h-22h, sáb 9h-13h)');

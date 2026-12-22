@@ -4,16 +4,12 @@
   "description": "ACM Atendimento - painel multicanal (WhatsApp, Facebook, Instagram e Chat do Site) com PostgreSQL",
   "main": "server.js",
   "type": "commonjs",
-  "engines": {
-    "node": ">=20"
-  },
+  "engines": { "node": ">=20" },
   "scripts": {
     "start": "node server.js",
-    "test": "node test/teste-api.js",
-    "test:ia": "node test/teste-ia.js"
+    "test": "node test/teste-api.js"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.24.0",
     "express": "^4.21.2",
     "pg": "^8.13.1"
   }
