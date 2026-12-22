@@ -142,6 +142,13 @@ ALTER TABLE departamentos ADD COLUMN IF NOT EXISTS descricao TEXT NOT NULL DEFAU
 CREATE INDEX IF NOT EXISTS conversas_iniciada_idx ON conversas (iniciada_em);
 -- Biblioteca de modelos do WhatsApp (mensagens aprovadas pela Meta, para falar com o cliente depois de 24 horas).
 ALTER TABLE conexoes ADD COLUMN IF NOT EXISTS waba_id TEXT NOT NULL DEFAULT '';
+-- Coexistência: o número segue no app WhatsApp Business do celular e também chega no painel.
+ALTER TABLE conexoes ADD COLUMN IF NOT EXISTS coexistencia BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE conexoes ADD COLUMN IF NOT EXISTS sincronizado_em TIMESTAMPTZ;
+-- ID da mensagem no WhatsApp (wamid): evita gravar duas vezes o eco do celular e o histórico.
+ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS wamid TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS mensagens_wamid_idx ON mensagens (wamid) WHERE wamid IS NOT NULL;
+ALTER TABLE conversas ADD COLUMN IF NOT EXISTS origem TEXT NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS modelos (
   id SERIAL PRIMARY KEY,
   conexao_id INT NOT NULL,

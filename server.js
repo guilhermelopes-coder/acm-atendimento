@@ -82,7 +82,7 @@ function erroHttp(status, msg) { const e = new Error(msg); e.status = status; re
 const lista = v => (Array.isArray(v) ? v : String(v || '').split(',')).map(s => String(s).trim()).filter(Boolean);
 
 // Nunca devolve o token ao navegador: só se ele existe.
-const COL_CONEXAO = `id AS "_id", perfil, canal, page_id AS "pageId", instagram_id AS "instagramId", phone_id AS "phoneId", waba_id AS "wabaId", unidade, ativo, status, detalhe,
+const COL_CONEXAO = `id AS "_id", perfil, canal, page_id AS "pageId", instagram_id AS "instagramId", phone_id AS "phoneId", waba_id AS "wabaId", coexistencia, sincronizado_em AS "sincronizadoEm", unidade, ativo, status, detalhe,
   verificado_em AS "verificadoEm", (token <> '') AS "temToken"`;
 // WhatsApp sem token próprio usa o WHATSAPP_TOKEN das variáveis do Railway.
 const marcarToken = c => c && Object.assign(c, { usaTokenRailway: c.canal === 'whatsapp' && !c.temToken && !!process.env.WHATSAPP_TOKEN });
@@ -124,6 +124,7 @@ async function testarConexao(id) {
 }
 const horarios = require('./src/horarios');
 const modelos = require('./src/modelos');
+const coexistencia = require('./src/coexistencia');
 const DIGITOS = v => String(v || '').replace(/\D/g, '');
 // Números de WhatsApp que o usuário pode usar: admin todos; supervisor os das suas unidades e os gerais.
 async function conexoesWhatsDe(eu) {
@@ -266,6 +267,57 @@ const ACOES = {
     if (d.token) await q(`UPDATE conexoes SET token = $2 WHERE id = $1`, [r.id, String(d.token).trim()]);
     await testarConexao(r.id);
     return lerConexao(r.id);
+  },
+  // Coexistência: dados públicos para abrir o cadastro incorporado da Meta no navegador.
+  async cadastroIncorporado(d, eu) {
+    exigirAdmin(eu);
+    return coexistencia.configuracao();
+  },
+  // Fim do cadastro incorporado: troca o código pelo token, assina o webhook na WABA,
+  // grava (ou atualiza) o número e pede à Meta os contatos e o histórico do celular.
+  async concluirCadastroIncorporado(d, eu) {
+    exigirAdmin(eu);
+    const cfgES = coexistencia.configuracao();
+    if (!cfgES.pronto) throw erroHttp(400, 'Faltam variáveis no Railway: ' + cfgES.faltando.join(', ') + '.');
+    const phoneId = DIGITOS(d.phoneId), wabaId = DIGITOS(d.wabaId), code = String(d.code || '').trim();
+    if (!code) throw erroHttp(400, 'A Meta não devolveu o código do cadastro. Tente de novo.');
+    if (!phoneId || !wabaId) throw erroHttp(400, 'A Meta não informou o número e a conta (WABA). Conclua todas as etapas da janela da Meta.');
+    let token;
+    try { token = await coexistencia.trocarCodigo(code); } catch (e) { throw erroHttp(502, 'A Meta recusou o código: ' + e.message); }
+    const avisos = [];
+    try { await coexistencia.assinarWaba(wabaId, token); } catch (e) { avisos.push('Webhook da conta: ' + e.message); }
+    const cfg = await core.lerConfig();
+    const unidade = cfg.unidades.includes(d.unidade) ? d.unidade : '';
+    let perfil = String(d.perfil || '').trim().slice(0, 60);
+    const existente = await um("SELECT id, perfil FROM conexoes WHERE canal = 'whatsapp' AND phone_id = $1", [phoneId]);
+    if (!perfil) perfil = existente ? existente.perfil : 'WhatsApp ' + phoneId.slice(-4);
+    if (perfil.length < 2) throw erroHttp(400, 'Dê um nome ao número, por exemplo "WhatsApp Lapa".');
+    if (await um('SELECT 1 FROM conexoes WHERE lower(perfil) = lower($1) AND id <> $2', [perfil, existente ? existente.id : 0])) perfil += ' (' + phoneId.slice(-4) + ')';
+    let id;
+    if (existente) {
+      id = existente.id;
+      await q(`UPDATE conexoes SET perfil=$2, waba_id=$3, token=$4, unidade=$5, ativo=true, coexistencia=true WHERE id=$1`, [id, perfil, wabaId, token, unidade]);
+      await q('UPDATE conversas SET conexao = $2 WHERE conexao_id = $1', [id, perfil]);
+    } else {
+      id = (await um(`INSERT INTO conexoes (perfil, canal, phone_id, waba_id, token, unidade, ativo, coexistencia)
+                      VALUES ($1,'whatsapp',$2,$3,$4,$5,true,true) RETURNING id`, [perfil, phoneId, wabaId, token, unidade])).id;
+    }
+    const errosSinc = await coexistencia.pedirSincronizacao(phoneId, token);
+    if (errosSinc.length < 2) await q('UPDATE conexoes SET sincronizado_em = now() WHERE id = $1', [id]);
+    await testarConexao(id);
+    return Object.assign(await lerConexao(id), { avisos: avisos.concat(errosSinc) });
+  },
+  // Repete o pedido de contatos e histórico (a Meta só aceita nas primeiras 24 horas após a conexão).
+  async sincronizarCelular(d, eu) {
+    exigirAdmin(eu);
+    const c = await um("SELECT id, phone_id, token FROM conexoes WHERE id = $1 AND canal = 'whatsapp'", [Number(d.id)]);
+    if (!c) throw erroHttp(404, 'Conexão não encontrada.');
+    const token = c.token || process.env.WHATSAPP_TOKEN;
+    if (!c.phone_id || !token) throw erroHttp(400, 'Este número não tem Phone Number ID ou token.');
+    const erros = await coexistencia.pedirSincronizacao(c.phone_id, token);
+    if (erros.length === 2) throw erroHttp(502, erros.join(' · '));
+    await q('UPDATE conexoes SET sincronizado_em = now() WHERE id = $1', [c.id]);
+    return Object.assign(await lerConexao(c.id), { avisos: erros });
   },
   async testarConexao(d, eu) {
     exigirAdmin(eu);
@@ -544,6 +596,10 @@ app.post('/webhooks/whatsapp', async (req, res) => {
         // metadata.phone_number_id diz qual número da ACM recebeu a mensagem.
         const phoneId = String((v.metadata && v.metadata.phone_number_id) || '');
         const conexao = phoneId ? await um("SELECT id, perfil, unidade, token FROM conexoes WHERE ativo AND canal = 'whatsapp' AND phone_id = $1", [phoneId]) : null;
+        // Coexistência: o que a equipe faz no app do celular também chega aqui.
+        if (v.message_echoes) await coexistencia.registrarEcos(v, conexao);
+        if (v.history) await coexistencia.importarHistorico(v, conexao);
+        if (v.state_sync) await coexistencia.sincronizarContatos(v);
         const nomes = {};
         (v.contacts || []).forEach(c => { nomes[c.wa_id] = c.profile && c.profile.name; });
         for (const m of v.messages || []) {

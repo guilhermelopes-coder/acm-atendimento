@@ -36,6 +36,13 @@ Roda em **Node.js + PostgreSQL**, hospedado no **Railway** e com o código no **
   - Criar o modelo com variáveis `{{1}}`, `{{2}}`… e exemplos, ver a prévia, **enviar para aprovação** e **sincronizar** o status (traz também os modelos criados no WhatsApp Manager). Rejeitados mostram o motivo e podem ser corrigidos.
   - Na conversa de WhatsApp com a janela de 24 h fechada, o painel avisa e bloqueia o texto comum; o supervisor clica em **📋 Modelo** (também funciona em conversa finalizada, abrindo uma nova). Em **Enviar para um número** dá para chamar um cliente novo. Quando o cliente responde, a conversa segue normalmente.
   - Precisa do **ID da conta do WhatsApp Business (WABA)** de cada número em **Conexões → Editar** (WhatsApp Manager → Configurações da conta) e de um token com as permissões `whatsapp_business_management` e `whatsapp_business_messaging`.
+- **📱 WhatsApp do celular (coexistência)** — em **Conexões → 📱 Conectar WhatsApp do celular** (só administrador): o número continua no app WhatsApp Business do celular e passa a chegar também no painel.
+  - Antes: no celular, atualize o WhatsApp Business (2.24.17 ou mais nova) e faça backup das conversas.
+  - A janela da Meta (cadastro incorporado, `featureType: "whatsapp_business_app_onboarding"`) pede para **conectar a conta existente do app**, mostra um código/QR para confirmar no celular e pergunta se compartilha o histórico. Aparelhos conectados (WhatsApp Web) caem e precisam ser religados.
+  - O painel troca o código pelo token, assina o webhook na conta (WABA) e pede à Meta os contatos e o histórico (só aceito nas primeiras 24 h; dá para repetir com **Sincronizar celular**).
+  - O que a equipe manda pelo celular aparece na conversa como **📱 Celular**; o histórico vira conversas finalizadas, nas datas originais; contatos salvos no celular dão nome a quem aparece como "Cliente".
+  - Requisitos na Meta: app configurado como **provedor de tecnologia / parceiro** com o cadastro incorporado habilitado para números do app WhatsApp Business; o domínio do painel em *Domínios permitidos para o SDK do JavaScript*; webhook `/webhooks/whatsapp` com os campos **messages**, **smb_message_echoes**, **history** e **smb_app_state_sync** assinados. Variáveis: `META_APP_ID`, `META_ES_CONFIG_ID` e `META_APP_SECRET`.
+  - Sem esse status de parceiro, o atalho é conectar por um provedor oficial que já ofereça coexistência e apontar o webhook dele para `/webhooks/whatsapp`.
 - Administração: automações, respostas rápidas, atendentes (login e senha) e departamentos
 - **Modo demonstração** com dados fictícios: `https://SEU-ENDERECO/?demo=1`
 
@@ -60,6 +67,9 @@ Roda em **Node.js + PostgreSQL**, hospedado no **Railway** e com o código no **
 | `META_PAGE_TOKEN` | p/ FB/IG | Token da Página do Facebook (com o Instagram profissional vinculado) |
 | `META_APP_SECRET` | recomendado | Valida a assinatura dos webhooks da Meta |
 | `WHATSAPP_APP_SECRET` | se o WhatsApp estiver em outro app | Chave secreta do app da Meta onde está o WhatsApp, quando não é o mesmo do Facebook/Instagram |
+| `META_APP_ID` | p/ coexistência | ID do app da Meta (provedor de tecnologia / parceiro) usado no cadastro do WhatsApp do celular |
+| `META_ES_CONFIG_ID` | p/ coexistência | ID da configuração do cadastro incorporado (Login do Facebook para Empresas → Configurações) |
+| `WHATSAPP_APP_ID` | se o WhatsApp estiver em outro app | Usado no lugar de `META_APP_ID`, junto com `WHATSAPP_APP_SECRET` |
 | `PUBLIC_URL` | não | Endereço público (se não definido, usa o domínio do Railway) |
 
 Sem os tokens da Meta o painel funciona normalmente. As respostas para WhatsApp, Facebook e Instagram ficam só registradas no painel até os tokens serem configurados.

@@ -126,7 +126,9 @@ tr.clicavel{cursor:pointer}tr.clicavel:hover td{background:var(--surface-2)}
 .vazio{margin:auto;color:var(--muted);text-align:center;padding:40px 10px}
 .badge{background:var(--green);color:#fff;border-radius:10px;font-size:11px;padding:1px 7px;font-weight:700;min-width:20px;display:inline-block;text-align:center}
 .etq{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;padding:2px 8px;border-radius:999px;font-weight:600;margin:0 4px 3px 0;background:var(--surface-2);color:var(--muted);border:1px solid var(--border)}
-.etq.whatsapp{background:#dcfce7;color:#15803d;border-color:transparent}.etq.facebook{background:#dbeafe;color:#1d4ed8;border-color:transparent}
+.etq.whatsapp{background:#dcfce7;color:#15803d;border-color:transparent}
+.coex-passos{margin:6px 0 12px;padding-left:20px;font-size:13.5px;line-height:1.5}.coex-passos li{margin-bottom:6px}
+.coex-falta{background:#fef3c7;color:#92400e;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:10px}[data-theme=dark] .coex-falta{background:var(--surface-2);color:var(--text)}.etq.facebook{background:#dbeafe;color:#1d4ed8;border-color:transparent}
 .etq.instagram{background:#fce7f3;color:#be185d;border-color:transparent}
 .etq.st-em_atendimento{background:var(--green-soft);color:var(--green-dark);border-color:transparent}
 .etq.st-fila{background:#fff4d6;color:#9a6b00;border-color:transparent}
@@ -410,9 +412,9 @@ tr.clicavel{cursor:pointer}tr.clicavel:hover td{background:var(--surface-2)}
       <div style="overflow:auto"><table><thead><tr><th>Perfil</th><th>Status da conexão</th><th>Unidade</th><th>Detalhe</th><th></th></tr></thead><tbody id="tConexoes"></tbody></table></div>
     </div>
     <div class="bloco">
-      <h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">WhatsApp<span style="flex:1"></span><button class="btn" id="cxNovoWa">+ Novo WhatsApp</button></h3>
+      <h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">WhatsApp<span style="flex:1"></span><button class="btn prim" id="cxCoex">📱 Conectar WhatsApp do celular</button><button class="btn" id="cxNovoWa">+ Novo WhatsApp</button></h3>
       <div style="overflow:auto"><table><thead><tr><th>Número</th><th>Status da conexão</th><th>Unidade</th><th>Detalhe</th><th></th></tr></thead><tbody id="tWhats"></tbody></table></div>
-      <p style="color:var(--suave);font-size:12px;margin:8px 0 0">Cada número usa o seu <b>Phone Number ID</b> (WhatsApp Manager → API). Se o número não tiver token próprio, usa o <code>WHATSAPP_TOKEN</code> das variáveis do Railway. Todos os números usam o mesmo webhook <code>/webhooks/whatsapp</code>.</p>
+      <p style="color:var(--suave);font-size:12px;margin:8px 0 0">Cada número usa o seu <b>Phone Number ID</b> (WhatsApp Manager → API). Se o número não tiver token próprio, usa o <code>WHATSAPP_TOKEN</code> das variáveis do Railway. Todos os números usam o mesmo webhook <code>/webhooks/whatsapp</code>. <b>📱 Conectar WhatsApp do celular</b> liga um número que já usa o app WhatsApp Business (coexistência): ele continua no celular e também chega aqui.</p>
     </div>
   </div></section>
 
@@ -734,6 +736,9 @@ var DEMO=(function(){
         if(desde&&ag-new Date(desde)>lim*60000){var x=Object.assign({},c);x.esperandoDesde=desde;x.esperaMin=Math.round((ag-new Date(desde))/60000);x.motivo=c.status==='fila'?'fila':'sem_resposta';l.push(x);}});
       return {limiteMin:lim,conversas:l.sort(function(a,b){return b.esperaMin-a.esperaMin;})};},
     conexoes:function(){return {conexoes:db.conexoes};},
+    cadastroIncorporado:function(){return {pronto:true,demo:true,faltando:[],appId:'',configId:'',versao:'v21.0'};},
+    concluirCadastroIncorporado:function(d){var n={_id:Date.now(),perfil:d.perfil||'WhatsApp celular',canal:'whatsapp',phoneId:d.phoneId,wabaId:d.wabaId,unidade:d.unidade||'',ativo:true,status:'online',detalhe:'ACM Rio · +55 21 99000-0000',verificadoEm:new Date(),temToken:true,coexistencia:true,sincronizadoEm:new Date(),avisos:[]};db.conexoes.push(n);return n;},
+    sincronizarCelular:function(d){var c=db.conexoes.filter(function(x){return String(x._id)===String(d.id);})[0];c.sincronizadoEm=new Date();return Object.assign({avisos:[]},c);},
     salvarConexao:function(d){var c=db.conexoes.filter(function(x){return x._id===d._id;})[0];if(!c){c={_id:nid(),canal:d.canal,status:'pendente',detalhe:'',temToken:false};db.conexoes.push(c);}
       var perfil=String(d.perfil||'').trim();if(c.canal!=='whatsapp'){perfil=perfil.toLowerCase();if(perfil&&perfil[0]!=='@')perfil='@'+perfil;}
       Object.assign(c,{perfil:perfil,unidade:d.unidade,pageId:d.pageId||'',instagramId:d.instagramId||'',phoneId:d.phoneId||'',wabaId:d.wabaId||'',ativo:d.ativo});if(d.token)c.temToken=true;
@@ -1026,18 +1031,19 @@ $('hSalvar').onclick=function(){var b=this;b.disabled=true;
 function carregarConexoes(){api('conexoes').then(function(r){E.conexoes=r.conexoes;desenharConexoes();}).catch(function(e){aviso(e.message,true);});}
 function stConexao(c){var st=!c.ativo?'<span class="st-ico ina">⏸ Desativada</span>':c.status==='pendente'?icoStatus(false,'','Aguardando configuração'):icoStatus(c.status==='online');
   return st+(c.verificadoEm?'<div class="cx-detalhe">verificado '+dataHora(c.verificadoEm)+'</div>':'');}
-function botoesCx(c){return '<td style="white-space:nowrap"><button class="btn" data-ed="'+c._id+'">Editar</button> <button class="btn" data-te="'+c._id+'">Testar</button> <button class="btn perigo" data-ex="'+c._id+'">Excluir</button></td>';}
+function botoesCx(c){return '<td style="white-space:nowrap"><button class="btn" data-ed="'+c._id+'">Editar</button> <button class="btn" data-te="'+c._id+'">Testar</button> '+(c.coexistencia?'<button class="btn" data-sc="'+c._id+'" title="Pede de novo à Meta os contatos e o histórico do celular (vale nas primeiras 24 horas)">Sincronizar celular</button> ':'')+'<button class="btn perigo" data-ex="'+c._id+'">Excluir</button></td>';}
 function desenharConexoes(){
   var todas=E.conexoes||[],meta=todas.filter(function(c){return c.canal!=='whatsapp';}),wa=todas.filter(function(c){return c.canal==='whatsapp';});
   $('tConexoes').innerHTML=meta.map(function(c){
     var canais=[c.pageId?'<span class="etq facebook">Facebook</span>':'',c.instagramId?'<span class="etq instagram">Instagram</span>':''].join(' ').trim()||'—';
     return '<tr><td><b>'+esc(c.perfil)+'</b><div style="margin-top:4px">'+canais+'</div></td><td>'+stConexao(c)+'</td><td>'+esc(c.unidade||'Cliente escolhe')+'</td><td class="cx-detalhe">'+esc(c.detalhe||(c.temToken?'':'Sem token'))+'</td>'+botoesCx(c)+'</tr>';}).join('')||'<tr><td colspan="5" class="vazio">Nenhum perfil.</td></tr>';
   $('tWhats').innerHTML=wa.map(function(c){
-    return '<tr><td><b>'+esc(c.perfil)+'</b><div class="cx-detalhe">ID '+esc(c.phoneId||'—')+(c.usaTokenRailway?' · token das variáveis':'')+'</div></td><td>'+stConexao(c)+'</td><td>'+esc(c.unidade||'Cliente escolhe')+'</td><td class="cx-detalhe">'+esc(c.detalhe||(c.temToken||c.usaTokenRailway?'':'Sem token'))+'</td>'+botoesCx(c)+'</tr>';}).join('')||'<tr><td colspan="5" class="vazio">Nenhum número de WhatsApp. Clique em "+ Novo WhatsApp".</td></tr>';
+    return '<tr><td><b>'+esc(c.perfil)+'</b>'+(c.coexistencia?' <span class="etq whatsapp" title="Número também usado no app WhatsApp Business do celular">📱 Coexistência</span>':'')+'<div class="cx-detalhe">ID '+esc(c.phoneId||'—')+(c.usaTokenRailway?' · token das variáveis':'')+(c.coexistencia&&c.sincronizadoEm?' · celular sincronizado '+dataHora(c.sincronizadoEm):'')+'</div></td><td>'+stConexao(c)+'</td><td>'+esc(c.unidade||'Cliente escolhe')+'</td><td class="cx-detalhe">'+esc(c.detalhe||(c.temToken||c.usaTokenRailway?'':'Sem token'))+'</td>'+botoesCx(c)+'</tr>';}).join('')||'<tr><td colspan="5" class="vazio">Nenhum número de WhatsApp. Clique em "+ Novo WhatsApp".</td></tr>';
 }
 function atualizarCx(c){E.conexoes=E.conexoes.filter(function(x){return String(x._id)!==String(c._id);}).concat([c]).sort(function(a,b){return a._id-b._id;});desenharConexoes();}
 function cliqueCx(e){var b=e.target.closest('button');if(!b)return;
-  var c=(E.conexoes||[]).filter(function(x){return String(x._id)===String(b.dataset.ed||b.dataset.te||b.dataset.ex);})[0];if(!c)return;
+  var c=(E.conexoes||[]).filter(function(x){return String(x._id)===String(b.dataset.ed||b.dataset.te||b.dataset.ex||b.dataset.sc);})[0];if(!c)return;
+  if(b.dataset.sc){b.disabled=true;api('sincronizarCelular',{id:c._id}).then(function(n){atualizarCx(n);aviso(n.avisos&&n.avisos.length?'Pedido enviado, com ressalvas: '+n.avisos.join(' · '):'Pedido enviado. Os contatos e o histórico chegam em alguns minutos.',!!(n.avisos&&n.avisos.length));}).catch(function(x){aviso(x.message,true);b.disabled=false;});}
   if(b.dataset.ed)formConexao(c);
   if(b.dataset.te){b.disabled=true;b.textContent='Testando…';api('testarConexao',{id:c._id}).then(function(n){atualizarCx(n);aviso(n.status==='online'?c.perfil+' conectado.':c.perfil+': '+(n.detalhe||'offline'),n.status!=='online');}).catch(function(x){aviso(x.message,true);b.disabled=false;b.textContent='Testar';});}
   if(b.dataset.ex)excluir('Conexoes',c._id,function(){E.conexoes=E.conexoes.filter(function(x){return x!==c;});desenharConexoes();});}
@@ -1045,6 +1051,65 @@ $('tConexoes').addEventListener('click',cliqueCx);$('tWhats').addEventListener('
 $('cxNova').onclick=function(){formConexao({ativo:true,unidade:'',canal:'meta'});};
 $('cxNovoWa').onclick=function(){formConexao({ativo:true,unidade:'',canal:'whatsapp'});};
 $('cxTestarTodas').onclick=function(){var b=this;b.disabled=true;Promise.all((E.conexoes||[]).map(function(c){return api('testarConexao',{id:c._id}).then(atualizarCx);})).then(function(){b.disabled=false;aviso('Conexões verificadas.');}).catch(function(x){b.disabled=false;aviso(x.message,true);});};
+// ---------- Coexistência: cadastro incorporado da Meta (Embedded Signup) ----------
+function carregarSdkMeta(cfg){
+  if(window.FB)return Promise.resolve();
+  return new Promise(function(ok,falha){
+    window.fbAsyncInit=function(){FB.init({appId:cfg.appId,autoLogAppEvents:true,xfbml:false,version:cfg.versao});ok();};
+    var s=document.createElement('script');s.src='https://connect.facebook.net/pt_BR/sdk.js';s.async=true;s.crossOrigin='anonymous';
+    s.onerror=function(){falha(new Error('Não foi possível carregar a janela da Meta. Desative bloqueadores de anúncio e tente de novo.'));};
+    document.head.appendChild(s);});
+}
+// Abre a janela da Meta em modo coexistência e devolve o código, o número e a conta (WABA) escolhidos.
+function abrirCadastroMeta(cfg){
+  return new Promise(function(ok,falha){
+    var info={};
+    function ouvir(ev){
+      var host='';try{host=new URL(ev.origin).hostname;}catch(e){}
+      if(!/(^|\.)facebook\.com$/.test(host))return;
+      var d=ev.data;if(typeof d==='string'){try{d=JSON.parse(d);}catch(e){return;}}
+      if(!d||d.type!=='WA_EMBEDDED_SIGNUP')return;
+      if(/^FINISH/.test(d.event))info=d.data||{};
+      else if(d.event==='CANCEL')info.cancelado=(d.data&&d.data.current_step)||'sim';
+      else if(d.event==='ERROR')info.erro=(d.data&&d.data.error_message)||'erro';
+    }
+    window.addEventListener('message',ouvir);
+    FB.login(function(r){
+      setTimeout(function(){
+        window.removeEventListener('message',ouvir);
+        var code=r&&r.authResponse&&r.authResponse.code;
+        if(info.erro)return falha(new Error('A Meta informou um erro: '+info.erro));
+        if(!code)return falha(new Error(info.cancelado?'Cadastro cancelado na etapa "'+info.cancelado+'". Nada foi alterado.':'Cadastro cancelado. Nada foi alterado.'));
+        ok({code:code,phoneId:info.phone_number_id,wabaId:info.waba_id});
+      },800);
+    },{config_id:cfg.configId,response_type:'code',override_default_response_type:true,
+       extras:{setup:{},featureType:'whatsapp_business_app_onboarding',sessionInfoVersion:'3'}});
+  });
+}
+$('cxCoex').onclick=function(){
+  api('cadastroIncorporado').then(function(cfg){
+    if(cfg.pronto&&!cfg.demo)carregarSdkMeta(cfg).catch(function(e){aviso(e.message,true);});
+    var us=E.config.unidades||[];
+    var falta=cfg.pronto?'':'<div class="coex-falta"><b>Falta configurar no Railway</b> (serviço acm-atendimento → Variables): '+cfg.faltando.map(function(v){return '<code>'+esc(v)+'</code>';}).join(', ')+'. Veja o passo a passo no README do projeto.</div>';
+    modal('<h3>📱 Conectar WhatsApp do celular (coexistência)</h3>'+falta+
+      '<p class="suave" style="margin-top:0">O número continua funcionando no app WhatsApp Business do celular e passa a chegar também aqui no painel. Antes de começar:</p>'+
+      '<ol class="coex-passos"><li>No celular que tem o número, atualize o <b>WhatsApp Business</b> (versão <b>2.24.17</b> ou mais nova) e faça <b>backup das conversas</b>.</li>'+
+      '<li>Na janela da Meta, escolha <b>conectar a conta existente do app WhatsApp Business</b> (não crie um número novo).</li>'+
+      '<li>A Meta mostra um <b>código / QR</b>: confirme no celular e responda se quer <b>compartilhar o histórico</b> de conversas.</li>'+
+      '<li>Aparelhos conectados (WhatsApp Web, computador) <b>são desconectados</b> e precisam ser ligados de novo depois.</li></ol>'+
+      '<div class="mod-form"><div class="campo"><label>Nome do número no painel</label><input id="coNome" maxlength="60" placeholder="WhatsApp Lapa"></div>'+
+      '<div class="campo"><label>Unidade das mensagens</label><select id="coUni"><option value="">Cliente escolhe a unidade</option>'+us.map(function(u){return '<option>'+esc(u)+'</option>';}).join('')+'</select></div></div>',
+      function(){
+        if(!cfg.pronto)return Promise.reject(new Error('Configure as variáveis no Railway antes de conectar.'));
+        var extra={perfil:$('coNome').value,unidade:$('coUni').value};
+        var passo=cfg.demo?Promise.resolve({code:'demo',phoneId:'109000000000099',wabaId:'102000000000099'}):
+          (window.FB?Promise.resolve():carregarSdkMeta(cfg)).then(function(){return abrirCadastroMeta(cfg);});
+        return passo.then(function(r){aviso('Conectando o número…');return api('concluirCadastroIncorporado',Object.assign(r,extra));}).then(function(n){
+          atualizarCx(n);
+          aviso(n.avisos&&n.avisos.length?n.perfil+' conectado, com ressalvas: '+n.avisos.join(' · '):n.perfil+' conectado. Contatos e histórico chegam em alguns minutos.',!!(n.avisos&&n.avisos.length));});
+      },cfg.pronto?'Começar na Meta':'Entendi',true);
+  }).catch(function(e){aviso(e.message,true);});
+};
 function formConexao(c){
   var us=E.config.unidades||[],wa=c.canal==='whatsapp';
   var uni='<div class="campo"><label>Unidade das mensagens '+(wa?'deste número':'deste perfil')+'</label><select id="mUniCx"><option value="">Cliente escolhe a unidade (atendimento geral)</option>'+us.map(function(u){return '<option'+(u===c.unidade?' selected':'')+'>'+esc(u)+'</option>';}).join('')+'</select></div>';
