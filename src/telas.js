@@ -113,6 +113,13 @@ module.exports = function ({ unidadesDe, gestor, erroHttp, exigirAdmin }) {
       };
     },
 
+    // ---------- Funil de contratos (e-mail conferido no Pacto) ----------
+    async funilPacto(d, eu) {
+      exigirGestor(eu);
+      const dias = [1, 7, 30, 90].includes(Number(d.dias)) ? Number(d.dias) : 30;
+      return require('./pacto').funil(dias, await unidadesDe(eu));
+    },
+
     // ---------- Conversas (todas, com filtros) ----------
     async buscarConversas(d, eu) {
       const f = filtro();

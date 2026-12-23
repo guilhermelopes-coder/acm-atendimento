@@ -34,7 +34,8 @@ const banco = process.env.DATABASE_URL ? new (require('pg').Pool)({ connectionSt
   await wa(tel, 'Maria Teste', 'Oi'); await espera(300);
   await wa(tel, 'Maria Teste', '9'); await espera(300);
   await wa(tel, 'Maria Teste', '1'); await espera(300);
-  await wa(tel, 'Maria Teste', '3'); await espera(500); // 3 = Financeiro (ordem alfabética)
+  await wa(tel, 'Maria Teste', '3'); await espera(400); // 3 = Financeiro (ordem alfabética)
+  await wa(tel, 'Maria Teste', 'maria.teste@exemplo.com'); await espera(500); // robô pede o e-mail antes da fila
   let lista = (await acao('conversas')).j.dados;
   let c = lista.find(x => x.externoId === tel);
   ok(c && c.status === 'em_atendimento' && c.unidade === 'Lapa' && c.departamento === 'lapa-financeiro', 'menu unidade → departamento → distribuição (' + (c && c.status) + ')');
@@ -198,7 +199,8 @@ const banco = process.env.DATABASE_URL ? new (require('pg').Pool)({ connectionSt
   const tel3 = '55217' + Math.floor(Math.random() * 1e8);
   await wa(tel3, 'Paula Fila', 'Oi'); await espera(300);
   await wa(tel3, 'Paula Fila', '1'); await espera(300);
-  await wa(tel3, 'Paula Fila', '3'); await espera(400);
+  await wa(tel3, 'Paula Fila', '3'); await espera(300);
+  await wa(tel3, 'Paula Fila', 'paula.fila@exemplo.com'); await espera(400);
   let cf = (await acao('conversas')).j.dados.find(x => x.externoId === tel3);
   ok(cf.status === 'fila' && cf.filaDesde, 'conversa na fila guarda o horário de entrada');
   ok(!(await acao('alertas')).j.dados.conversas.some(x => x._id === cf._id), 'sininho não avisa antes de 30 min');

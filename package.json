@@ -11,7 +11,8 @@
     "start": "node server.js",
     "test": "node test/teste-api.js",
     "test:modelos": "node test/teste-modelos.js",
-    "test:coexistencia": "node test/teste-coexistencia.js"
+    "test:coexistencia": "node test/teste-coexistencia.js",
+    "test:pacto": "node test/teste-pacto.js"
   },
   "dependencies": {
     "express": "^4.21.2",

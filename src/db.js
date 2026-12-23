@@ -149,6 +149,29 @@ ALTER TABLE conexoes ADD COLUMN IF NOT EXISTS sincronizado_em TIMESTAMPTZ;
 ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS wamid TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS mensagens_wamid_idx ON mensagens (wamid) WHERE wamid IS NOT NULL;
 ALTER TABLE conversas ADD COLUMN IF NOT EXISTS origem TEXT NOT NULL DEFAULT '';
+-- Cadastro na abordagem (e-mail/telefone) e conferência no Pacto.
+ALTER TABLE conversas ADD COLUMN IF NOT EXISTS tentativas_cadastro INT NOT NULL DEFAULT 0;
+ALTER TABLE clientes ADD COLUMN IF NOT EXISTS pacto_status TEXT NOT NULL DEFAULT '';
+ALTER TABLE clientes ADD COLUMN IF NOT EXISTS pacto_matricula TEXT NOT NULL DEFAULT '';
+ALTER TABLE clientes ADD COLUMN IF NOT EXISTS pacto_nome TEXT NOT NULL DEFAULT '';
+ALTER TABLE clientes ADD COLUMN IF NOT EXISTS pacto_unidade TEXT NOT NULL DEFAULT '';
+ALTER TABLE clientes ADD COLUMN IF NOT EXISTS pacto_cadastro DATE;
+ALTER TABLE clientes ADD COLUMN IF NOT EXISTS pacto_verificado_em TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS clientes_email_idx ON clientes (lower(email)) WHERE email <> '';
+CREATE TABLE IF NOT EXISTS pacto_vendas (
+  id SERIAL PRIMARY KEY,
+  unidade TEXT NOT NULL DEFAULT '',
+  contrato TEXT NOT NULL DEFAULT '',
+  matricula TEXT NOT NULL DEFAULT '',
+  nome TEXT NOT NULL DEFAULT '',
+  plano TEXT NOT NULL DEFAULT '',
+  tipo TEXT NOT NULL DEFAULT '',
+  data DATE NOT NULL,
+  valor NUMERIC(12,2),
+  recebido_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (unidade, contrato, matricula, plano, data)
+);
+CREATE INDEX IF NOT EXISTS pacto_vendas_matricula_idx ON pacto_vendas (matricula);
 CREATE TABLE IF NOT EXISTS modelos (
   id SERIAL PRIMARY KEY,
   conexao_id INT NOT NULL,

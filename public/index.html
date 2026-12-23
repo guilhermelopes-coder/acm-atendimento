@@ -132,7 +132,7 @@ tr.clicavel{cursor:pointer}tr.clicavel:hover td{background:var(--surface-2)}
 .etq.instagram{background:#fce7f3;color:#be185d;border-color:transparent}
 .etq.st-em_atendimento{background:var(--green-soft);color:var(--green-dark);border-color:transparent}
 .etq.st-fila{background:#fff4d6;color:#9a6b00;border-color:transparent}
-.etq.st-menu_unidade,.etq.st-menu_departamento{background:#e8f0fe;color:#1a5bd8;border-color:transparent}
+.etq.st-menu_unidade,.etq.st-menu_departamento,.etq.st-cadastro_email,.etq.st-cadastro_telefone{background:#e8f0fe;color:#1a5bd8;border-color:transparent}
 .etq.st-aguardando_avaliacao{background:#f3e8ff;color:#7e22ce;border-color:transparent}
 [data-theme=dark] .etq.whatsapp,[data-theme=dark] .etq.facebook,[data-theme=dark] .etq.instagram,[data-theme=dark] .etq.st-fila,[data-theme=dark] .etq.st-menu_unidade,[data-theme=dark] .etq.st-menu_departamento,[data-theme=dark] .etq.st-aguardando_avaliacao{background:var(--surface-2);color:var(--text)}
 .etq.perfil{background:var(--surface-2);color:var(--text)}
@@ -218,6 +218,16 @@ tr.clicavel{cursor:pointer}tr.clicavel:hover td{background:var(--surface-2)}
 .kpi-icon{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:var(--green-soft);color:var(--green-dark);flex-shrink:0}
 .kpi-value{font-size:26px;font-weight:700;line-height:1.1}
 .kpi-label{font-size:13px;color:var(--muted)}
+.funil-card{margin-top:16px}
+.funil{display:flex;flex-direction:column;align-items:center;gap:6px;margin:10px 0 4px}
+.funil .et{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#fff;border-radius:10px;padding:10px 16px;font-size:14px;min-width:220px;box-sizing:border-box}
+.funil .et b{font-size:20px}
+.funil-lados{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:14px}
+.funil-lado{border-radius:12px;padding:12px 14px;border:1px solid var(--border)}
+.funil-lado.ok{background:#dcfce7}.funil-lado.nao{background:#fee2e2}
+[data-theme=dark] .funil-lado.ok,[data-theme=dark] .funil-lado.nao{background:var(--surface-2)}
+.funil-lado .n{font-size:28px;font-weight:700}.funil-lado ul{margin:6px 0 0;padding-left:18px;font-size:13px}
+.sit-fechou{color:#15803d;font-weight:600}.sit-nao{color:#b91c1c;font-weight:600}.sit-ag{color:var(--muted)}
 .graficos{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));margin-top:16px}
 .barras-h{display:flex;flex-direction:column;gap:12px}
 .barras-h .linha{display:grid;grid-template-columns:140px 1fr 40px;gap:10px;align-items:center;font-size:13px}
@@ -387,6 +397,10 @@ tr.clicavel{cursor:pointer}tr.clicavel:hover td{background:var(--surface-2)}
         <div class="campo"><label>Boas-vindas dos perfis de unidade, ex.: @acmriolapa ({unidade})</label><textarea id="aBoasUni" rows="2"></textarea></div>
         <div class="campo"><label>Pedido de departamento</label><textarea id="aEscolhaDep" rows="2"></textarea></div>
         <div class="campo"><label>Opção inválida</label><textarea id="aInvalida" rows="2"></textarea></div>
+        <div class="campo"><label>Pedido de e-mail (depois do setor; conferido no Pacto)</label><textarea id="aPedeEmail" rows="2"></textarea></div>
+        <div class="campo"><label>E-mail inválido</label><textarea id="aEmailInv" rows="2"></textarea></div>
+        <div class="campo"><label>Pedido de telefone (Facebook e Instagram)</label><textarea id="aPedeTel" rows="2"></textarea></div>
+        <div class="campo"><label>Telefone inválido</label><textarea id="aTelInv" rows="2"></textarea></div>
         <div class="campo"><label>Mensagem de fila</label><textarea id="aFila" rows="2"></textarea></div>
         <div class="campo"><label>Atendente assumiu ({atendente}, {departamento})</label><textarea id="aAssumiu" rows="2"></textarea></div>
         <label class="check"><input type="checkbox" id="aDistrib"> Distribuir automaticamente para atendente disponível</label>
@@ -458,6 +472,7 @@ tr.clicavel{cursor:pointer}tr.clicavel:hover td{background:var(--surface-2)}
     </div>
     <div class="kpis" id="vCards"><div class="vazio">Carregando indicadores…</div></div>
     <div class="graficos" id="vGraficos"></div>
+    <div class="card so-gestao funil-card" id="vFunil"></div>
   </div></section>
 
   <!-- CONVERSAS -->
@@ -593,7 +608,7 @@ function ligarCampoFoto(a,estado){estado.foto=a.foto||'';
   $('mFotoRem').onclick=function(){estado.foto='';estado.mudou=true;$('mFotoPrev').innerHTML=fotoAt({nome:a.nome},72);};}
 function gestor(){return E.eu&&(E.eu.perfil==='admin'||E.eu.perfil==='supervisor');}
 function minEsp(m){if(m==null)return '—';if(m<60)return m+' min';var h=Math.floor(m/60);return h+'h'+(m%60?String(m%60).padStart(2,'0'):'');}
-var STATUS = {menu_unidade:'Menu: unidade',menu_departamento:'Menu: departamento',fila:'Na fila',em_atendimento:'Em atendimento',aguardando_avaliacao:'Aguardando avaliação',finalizada:'Finalizada'};
+var STATUS = {menu_unidade:'Menu: unidade',menu_departamento:'Menu: departamento',cadastro_email:'Cadastro: e-mail',cadastro_telefone:'Cadastro: telefone',fila:'Na fila',em_atendimento:'Em atendimento',aguardando_avaliacao:'Aguardando avaliação',finalizada:'Finalizada'};
 
 // =================== Estado ===================
 var E = {eu:null,deps:[],config:{},atendentes:[],respostas:[],conversas:[],sel:null,msgs:[],canal:'',aba:'todos',anexo:null,demo:false,relatorio:null};
@@ -631,7 +646,7 @@ var DEMO=(function(){
   var id=100,agora=Date.now();
   function nid(){return 'd'+(++id);}
   var db={
-    config:{unidades:['Lapa','Ilha'],boasVindas:'Olá! 👋 Bem-vindo(a) à ACM. Para começar, escolha a unidade:',escolhaDepartamento:'Ótimo! Agora escolha o setor com o qual deseja falar:',opcaoInvalida:'Não entendi. Responda apenas com o número de uma das opções.',fila:'Obrigado! Você está na fila e logo um atendente vai falar com você.',atendenteAssumiu:'Você agora está falando com {atendente}, do setor {departamento}.',finalizacao:'Seu atendimento foi finalizado. Obrigado pelo contato!',pesquisaAtiva:true,pesquisa:'Como você avalia este atendimento? Responda de 1 (ruim) a 5 (ótimo).',agradecimentoPesquisa:'Obrigado pela avaliação! 💙',distribuicaoAutomatica:true,alertaEsperaMin:30,boasVindasUnidade:'Olá! 👋 Bem-vindo(a) à ACM {unidade}.'},
+    config:{unidades:['Lapa','Ilha'],boasVindas:'Olá! 👋 Bem-vindo(a) à ACM. Para começar, escolha a unidade:',escolhaDepartamento:'Ótimo! Agora escolha o setor com o qual deseja falar:',opcaoInvalida:'Não entendi. Responda apenas com o número de uma das opções.',fila:'Obrigado! Você está na fila e logo um atendente vai falar com você.',atendenteAssumiu:'Você agora está falando com {atendente}, do setor {departamento}.',finalizacao:'Seu atendimento foi finalizado. Obrigado pelo contato!',pesquisaAtiva:true,pesquisa:'Como você avalia este atendimento? Responda de 1 (ruim) a 5 (ótimo).',agradecimentoPesquisa:'Obrigado pela avaliação! 💙',distribuicaoAutomatica:true,alertaEsperaMin:30,boasVindasUnidade:'Olá! 👋 Bem-vindo(a) à ACM {unidade}.',pedirEmail:'Para darmos sequência, informe o seu e-mail:',emailInvalido:'Esse e-mail não parece válido. Digite novamente, por exemplo: nome@gmail.com',pedirTelefone:'Agora informe o seu telefone com DDD (ex.: 21 99999-0000):',telefoneInvalido:'Não consegui entender o telefone. Digite com DDD, por exemplo: 21 99999-0000'},
     conexoes:[{canal:'meta',_id:1,perfil:'@acmrio',pageId:'101000000000001',instagramId:'178400000000001',unidade:'',ativo:true,status:'online',detalhe:'Página: ACM Rio · Instagram: @acmrio',verificadoEm:new Date(),temToken:true},{canal:'meta',_id:2,perfil:'@acmriolapa',pageId:'101000000000002',instagramId:'178400000000002',unidade:'Lapa',ativo:true,status:'online',detalhe:'Página: ACM Lapa · Instagram: @acmriolapa',verificadoEm:new Date(),temToken:true},{canal:'meta',_id:3,perfil:'@acmrioilha',pageId:'101000000000003',instagramId:'',unidade:'Ilha',ativo:true,status:'offline',detalhe:'Error validating access token: Session has expired.',verificadoEm:new Date(),temToken:true},{_id:5,perfil:'WhatsApp Lapa',canal:'whatsapp',phoneId:'109000000000001',wabaId:'102000000000001',unidade:'Lapa',ativo:true,status:'online',detalhe:'ACM Lapa · +55 21 3000-0001',verificadoEm:new Date(),temToken:true},{_id:6,perfil:'WhatsApp Ilha',canal:'whatsapp',phoneId:'109000000000002',wabaId:'102000000000002',unidade:'Ilha',ativo:true,status:'offline',detalhe:'(#100) Object with ID does not exist',verificadoEm:new Date(),temToken:false,usaTokenRailway:true},{canal:'meta',_id:4,perfil:'@acmrio.araras',pageId:'',instagramId:'',unidade:'',ativo:true,status:'pendente',detalhe:'',verificadoEm:null,temToken:false}],
     deps:(function(){var l=[],i=0;['Lapa','Ilha'].forEach(function(u){[['secretaria','Secretaria'],['financeiro','Financeiro'],['esportes','Esportes'],['eventos','Eventos']].forEach(function(p){l.push({_id:'dp'+(++i),chave:u.toLowerCase()+'-'+p[0],nome:p[1],unidade:u,ativo:true});});});l.push({_id:'dp9',chave:'ilha-natacao',nome:'Natação',unidade:'Ilha',ativo:true});return l;})(),
     ats:[{_id:'at1',nome:'Ana Lima (você)',email:'ana@acm.org.br',perfil:'admin',departamentos:'lapa-secretaria,lapa-financeiro,lapa-esportes,lapa-eventos,ilha-secretaria,ilha-financeiro,ilha-esportes,ilha-eventos,ilha-natacao',unidades:'Lapa,Ilha',online:true,ativo:true},{_id:'at2',nome:'Carlos Mendes',email:'carlos@acm.org.br',perfil:'atendente',departamentos:'lapa-financeiro,lapa-secretaria',unidades:'Lapa',online:false,ativo:true},{_id:'at3',nome:'Juliana Rocha',email:'juliana@acm.org.br',perfil:'atendente',departamentos:'ilha-esportes,ilha-eventos,ilha-natacao',unidades:'Ilha',online:true,ativo:true},{_id:'at4',nome:'Renata Alves',email:'renata@acm.org.br',perfil:'supervisor',departamentos:'lapa-secretaria,lapa-financeiro,lapa-esportes,lapa-eventos',unidades:'Lapa',online:true,ativo:true}],
@@ -671,7 +686,7 @@ var DEMO=(function(){
   function tpl(t,v){return String(t).replace(/\{(\w+)\}/g,function(_,k){return v[k]!=null?v[k]:'';});}
   function menu(l){return l.map(function(t,i){return (i+1)+' - '+t;}).join('\n');}
   function depsAtivos(u){return ordenarDeps(db.deps).filter(function(d){return d.ativo&&d.unidade===u;});}
-  function abertos(s){return ['menu_unidade','menu_departamento','fila','em_atendimento','aguardando_avaliacao'].indexOf(s)>=0;}
+  function abertos(s){return ['menu_unidade','menu_departamento','cadastro_email','cadastro_telefone','fila','em_atendimento','aguardando_avaliacao'].indexOf(s)>=0;}
   function atribuir(c,a){c.atendenteId=a._id;c.atendenteNome=a.nome;c.status='em_atendimento';c.filaDesde=null;log(c,'Atendimento assumido por '+a.nome+'.');msg(c,'saida','Robô',tpl(db.config.atendenteAssumiu,{atendente:a.nome,departamento:nomeDep(c.departamento)}));return c;}
   function distribuir(c){var ats=db.ats.filter(function(a){return a.ativo&&a.online&&lista(a.departamentos).indexOf(c.departamento)>=0;});if(!ats.length)return null;ats.sort(function(a,b){return carga(a)-carga(b);});return atribuir(c,ats[0]);}
   function carga(a){return db.convs.filter(function(c){return c.atendenteId===a._id&&c.status==='em_atendimento';}).length;}
@@ -680,7 +695,8 @@ var DEMO=(function(){
     if(!c){c=conv(nome,canal,ext,'menu_unidade','','',null,0);msg(c,'entrada',nome,texto);msg(c,'saida','Robô',cfg.boasVindas+'\n\n'+menu(cfg.unidades));return;}
     msg(c,'entrada',nome,texto);var n=parseInt(String(texto).trim(),10);
     if(c.status==='menu_unidade'){var u=cfg.unidades[n-1];if(!u){msg(c,'saida','Robô',cfg.opcaoInvalida+'\n\n'+menu(cfg.unidades));return;}c.unidade=u;c.status='menu_departamento';msg(c,'saida','Robô',cfg.escolhaDepartamento+'\n\n'+menu(depsAtivos(u).map(function(d){return d.nome;})));return;}
-    if(c.status==='menu_departamento'){var d=depsAtivos(c.unidade)[n-1];if(!d){msg(c,'saida','Robô',cfg.opcaoInvalida+'\n\n'+menu(depsAtivos(c.unidade).map(function(d){return d.nome;})));return;}c.departamento=d.chave;c.status='fila';c.filaDesde=new Date();log(c,'Cliente escolheu '+c.unidade+' / '+d.nome+'.');msg(c,'saida','Robô',cfg.fila);if(cfg.distribuicaoAutomatica)distribuir(c);return;}
+    if(c.status==='menu_departamento'){var d=depsAtivos(c.unidade)[n-1];if(!d){msg(c,'saida','Robô',cfg.opcaoInvalida+'\n\n'+menu(depsAtivos(c.unidade).map(function(d){return d.nome;})));return;}c.departamento=d.chave;log(c,'Cliente escolheu '+c.unidade+' / '+d.nome+'.');c.status='cadastro_email';msg(c,'saida','Robô',cfg.pedirEmail);return;}
+    if(c.status==='cadastro_email'){var em=String(t||'').trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)){msg(c,'saida','Robô',cfg.emailInvalido);return;}log(c,'Cliente informou o e-mail '+em+'.');c.status='fila';c.filaDesde=new Date();msg(c,'saida','Robô',cfg.fila);if(cfg.distribuicaoAutomatica)distribuir(c);return;}
     if(c.status==='aguardando_avaliacao'){if(n>=1&&n<=5){c.nota=n;c.status='finalizada';log(c,'Avaliação recebida: '+n+'/5.');msg(c,'saida','Robô',cfg.agradecimentoPesquisa);return;}c.status='finalizada';receber(canal,ext,nome,texto);}
   }
   function get(id){return db.convs.filter(function(c){return c._id===id;})[0];}
@@ -735,6 +751,13 @@ var DEMO=(function(){
         if(desde&&ag-new Date(desde)>lim*60000){var x=Object.assign({},c);x.esperandoDesde=desde;x.esperaMin=Math.round((ag-new Date(desde))/60000);x.motivo=c.status==='fila'?'fila':'sem_resposta';l.push(x);}});
       return {limiteMin:lim,conversas:l.sort(function(a,b){return b.esperaMin-a.esperaMin;})};},
     conexoes:function(){return {conexoes:db.conexoes};},
+    funilPacto:function(){var h=Date.now(),dia=864e5,iso=function(d){return new Date(h-d*dia).toISOString().slice(0,10);};
+      var lista=[{nome:'Maria Souza',email:'maria.souza@gmail.com',unidade:'Lapa',contatoEm:new Date(h-9*dia),compraEm:iso(7),plano:'START - RECORRENTE 12 MESES',tipo:'Matrícula',dias:2,situacao:'fechou'},
+        {nome:'João Pereira',email:'joao.p@hotmail.com',unidade:'Ilha',contatoEm:new Date(h-6*dia),compraEm:iso(6),plano:'NATAÇÃO ADULTO',tipo:'Matrícula',dias:0,situacao:'fechou'},
+        {nome:'Fernanda Alves',email:'fe.alves@gmail.com',unidade:'Ilha',contatoEm:new Date(h-4*dia),compraEm:null,situacao:'aluno_sem_compra'},
+        {nome:'Roberto Dias',email:'roberto.dias@yahoo.com.br',unidade:'Lapa',contatoEm:new Date(h-3*dia),compraEm:null,situacao:'nao_encontrado'},
+        {nome:'Carla Nunes',email:'carla.nunes@gmail.com',unidade:'Lapa',contatoEm:new Date(h-0.2*dia),compraEm:null,situacao:'aguardando'}];
+      return {contatos:9,comEmail:5,semEmail:4,encontrados:3,fecharam:2,naoFecharam:3,naoEncontrados:1,alunoSemCompra:1,aguardando:1,taxaPct:40,diasMedio:1,ultimaSincronizacao:new Date(h-5*36e5),integracaoLigada:true,lista:lista};},
     cadastroIncorporado:function(){return {pronto:true,demo:true,faltando:[],appId:'',configId:'',versao:'v21.0'};},
     concluirCadastroIncorporado:function(d){var n={_id:Date.now(),perfil:d.perfil||'WhatsApp celular',canal:'whatsapp',phoneId:d.phoneId,wabaId:d.wabaId,unidade:d.unidade||'',ativo:true,status:'online',detalhe:'ACM Rio · +55 21 99000-0000',verificadoEm:new Date(),temToken:true,coexistencia:true,sincronizadoEm:new Date(),avisos:[]};db.conexoes.push(n);return n;},
     sincronizarCelular:function(d){var c=db.conexoes.filter(function(x){return String(x._id)===String(d.id);})[0];c.sincronizadoEm=new Date();return Object.assign({avisos:[]},c);},
@@ -1174,7 +1197,7 @@ $('rCsv').onclick=function(){
 };
 
 // =================== Automações ===================
-var CAMPOS={aBoasVindas:'boasVindas',aBoasUni:'boasVindasUnidade',aEscolhaDep:'escolhaDepartamento',aInvalida:'opcaoInvalida',aFila:'fila',aAssumiu:'atendenteAssumiu',aFinal:'finalizacao',aPesq:'pesquisa',aPesqObg:'agradecimentoPesquisa'};
+var CAMPOS={aPedeEmail:'pedirEmail',aEmailInv:'emailInvalido',aPedeTel:'pedirTelefone',aTelInv:'telefoneInvalido',aBoasVindas:'boasVindas',aBoasUni:'boasVindasUnidade',aEscolhaDep:'escolhaDepartamento',aInvalida:'opcaoInvalida',aFila:'fila',aAssumiu:'atendenteAssumiu',aFinal:'finalizacao',aPesq:'pesquisa',aPesqObg:'agradecimentoPesquisa'};
 function carregarAutomacoes(){
   Object.keys(CAMPOS).forEach(function(id){$(id).value=E.config[CAMPOS[id]]||'';});
   $('aUnidades').value=(E.config.unidades||[]).join('\n');$('aDistrib').checked=!!E.config.distribuicaoAutomatica;$('aPesqAtiva').checked=!!E.config.pesquisaAtiva;$('aAlertaMin').value=E.config.alertaEsperaMin||30;
@@ -1444,7 +1467,33 @@ var KPI_ICO={
 function kpi(ico,rot,valor,dica){return '<div class="card kpi"><div class="kpi-icon">'+ico+'</div><div><div class="kpi-value">'+esc(valor==null?'—':valor)+'</div><div class="kpi-label">'+esc(rot)+'</div>'+(dica?'<div class="suave pequeno">'+esc(dica)+'</div>':'')+'</div></div>';}
 function carregarVisao(){
   api('painel',{dias:$('vDias').value,departamento:$('vDep').value,canal:$('vCanal').value}).then(desenharVisao).catch(function(e){aviso(e.message,true);});
+  if(gestor())api('funilPacto',{dias:$('vDias').value}).then(desenharFunil).catch(function(e){$('vFunil').innerHTML='<div class="vazio">'+esc(e.message)+'</div>';});
 }
+// Funil: contatos -> com e-mail -> encontrados no Pacto -> fecharam contrato (venda de plano depois do contato).
+var FUNIL_FILTRO='';
+function dataBR(s){if(!s)return '—';var d=String(s).slice(0,10).split('-');return d[2]+'/'+d[1]+'/'+d[0];}
+function desenharFunil(f){
+  E.funil=f;
+  var etapas=[['Contatos no período',f.contatos,'#64748b'],['Com e-mail cadastrado',f.comEmail,'#0ea5e9'],['Encontrados no Pacto',f.encontrados,'#128C7E'],['Fecharam contrato',f.fecharam,'#15803d']];
+  var max=Math.max(1,f.contatos);
+  var funil='<div class="funil">'+etapas.map(function(e,i){return '<div class="et" style="background:'+e[2]+';width:'+Math.max(36,100-i*16)+'%" title="'+esc(e[0])+'"><span>'+esc(e[0])+'</span><b>'+e[1]+'</b></div>';}).join('')+'</div>';
+  var sinc=!f.integracaoLigada?'<div class="coex-falta">Conferência no Pacto ainda <b>desligada</b>: falta a variável <code>PACTO_SYNC_TOKEN</code> no Railway e a tarefa diária. Até lá, os e-mails ficam como "aguardando conferência".</div>':
+    '<p class="suave pequeno">Conferido no Pacto (ACM - RJ) 1 vez por dia. Última atualização: '+(f.ultimaSincronizacao?dataHora(f.ultimaSincronizacao):'ainda não houve')+'. "Fechou" = venda de plano no Pacto na data do primeiro contato ou depois.</p>';
+  var lados='<div class="funil-lados"><div class="funil-lado ok"><div class="suave">Fecharam contrato</div><div class="n">'+f.fecharam+'</div><ul><li>Taxa de fechamento: <b>'+(f.taxaPct!=null?String(f.taxaPct).replace('.',',')+'%':'—')+'</b> dos que deram e-mail</li><li>Tempo médio do contato à compra: <b>'+(f.diasMedio!=null?String(f.diasMedio).replace('.',',')+' dia(s)':'—')+'</b></li></ul></div>'+
+    '<div class="funil-lado nao"><div class="suave">Não fecharam contrato</div><div class="n">'+f.naoFecharam+'</div><ul><li>No Pacto, mas sem compra depois do contato: <b>'+f.alunoSemCompra+'</b></li><li>E-mail não encontrado no Pacto: <b>'+f.naoEncontrados+'</b></li><li>Aguardando conferência: <b>'+f.aguardando+'</b></li></ul></div>'+
+    '<div class="funil-lado"><div class="suave">Sem e-mail</div><div class="n">'+f.semEmail+'</div><ul><li>Contatos que não informaram e-mail (não entram na conferência)</li></ul></div></div>';
+  $('vFunil').innerHTML='<h3>Funil de contratos (e-mail conferido no Pacto)</h3>'+sinc+funil+lados+
+    '<div class="toolbar" style="margin-top:14px"><div class="mod-cats" id="fuFiltro"><button data-f="" class="'+(FUNIL_FILTRO===''?'ativo':'')+'">Todos</button><button data-f="fechou" class="'+(FUNIL_FILTRO==='fechou'?'ativo':'')+'">Fecharam</button><button data-f="nao" class="'+(FUNIL_FILTRO==='nao'?'ativo':'')+'">Não fecharam</button></div></div>'+
+    '<div class="table-wrap"><table><thead><tr><th>Cliente</th><th>E-mail</th><th>Unidade</th><th>Entrou em contato</th><th>Fechou a compra</th><th>Plano</th><th>Dias</th><th>Situação</th></tr></thead><tbody id="tFunil"></tbody></table></div>';
+  desenharTabelaFunil();
+}
+function desenharTabelaFunil(){
+  var SIT={fechou:['Fechou','sit-fechou'],aluno_sem_compra:['Sem compra','sit-nao'],nao_encontrado:['Não encontrado no Pacto','sit-nao'],aguardando:['Aguardando conferência','sit-ag']};
+  var l=(E.funil.lista||[]).filter(function(x){return !FUNIL_FILTRO||(FUNIL_FILTRO==='fechou'?x.situacao==='fechou':x.situacao!=='fechou');});
+  $('tFunil').innerHTML=l.map(function(x){var s=SIT[x.situacao]||['—',''];
+    return '<tr><td>'+esc(x.nome||'Cliente')+'</td><td>'+esc(x.email)+'</td><td>'+esc(x.unidade||'—')+'</td><td>'+dataHora(x.contatoEm)+'</td><td>'+dataBR(x.compraEm)+'</td><td>'+esc(x.plano?x.plano+(x.tipo?' ('+x.tipo+')':''):'—')+'</td><td>'+(x.dias!=null?x.dias:'—')+'</td><td class="'+s[1]+'">'+s[0]+'</td></tr>';}).join('')||'<tr><td colspan="8" class="vazio">Nenhum cliente com e-mail no período.</td></tr>';
+}
+document.addEventListener('click',function(e){var b=e.target.closest('#fuFiltro button');if(!b)return;FUNIL_FILTRO=b.dataset.f;[].forEach.call(document.querySelectorAll('#fuFiltro button'),function(x){x.classList.toggle('ativo',x===b);});desenharTabelaFunil();});
 ['vDias','vDep','vCanal'].forEach(function(id){$(id).addEventListener('change',carregarVisao);});
 setInterval(function(){if($('p-visao').classList.contains('visivel'))carregarVisao();},60000);
 function desenharVisao(r){

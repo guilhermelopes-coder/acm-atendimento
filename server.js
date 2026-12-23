@@ -125,6 +125,7 @@ async function testarConexao(id) {
 const horarios = require('./src/horarios');
 const modelos = require('./src/modelos');
 const coexistencia = require('./src/coexistencia');
+const pacto = require('./src/pacto');
 const DIGITOS = v => String(v || '').replace(/\D/g, '');
 // Números de WhatsApp que o usuário pode usar: admin todos; supervisor os das suas unidades e os gerais.
 async function conexoesWhatsDe(eu) {
@@ -560,6 +561,20 @@ app.get('/anexos/:token/:nome?', async (req, res) => {
   res.setHeader('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(a.nome)}`);
   res.setHeader('Cache-Control', 'private, max-age=86400');
   res.send(a.dados);
+});
+
+// ---------------- Integração com o Pacto (tarefa agendada) ----------------
+function exigirTokenPacto(req, res, next) {
+  const ok = pacto.tokenValido(req);
+  if (ok === null) return res.status(503).json({ erro: 'Integração com o Pacto desligada: defina PACTO_SYNC_TOKEN (16+ caracteres) no Railway.' });
+  if (!ok) return res.status(401).json({ erro: 'Token inválido.' });
+  next();
+}
+app.get('/api/integracao/pacto/pendentes', exigirTokenPacto, async (req, res) => {
+  try { res.json(await pacto.pendentes(req.query.dias)); } catch (e) { console.error('[pacto]', e); res.status(500).json({ erro: e.message }); }
+});
+app.post('/api/integracao/pacto', exigirTokenPacto, async (req, res) => {
+  try { res.json({ ok: true, ...(await pacto.receber(req.body || {})) }); } catch (e) { console.error('[pacto]', e); res.status(500).json({ erro: e.message }); }
 });
 
 // ---------------- Webhooks da Meta ----------------

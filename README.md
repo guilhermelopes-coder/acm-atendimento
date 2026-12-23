@@ -36,6 +36,11 @@ Roda em **Node.js + PostgreSQL**, hospedado no **Railway** e com o código no **
   - Criar o modelo com variáveis `{{1}}`, `{{2}}`… e exemplos, ver a prévia, **enviar para aprovação** e **sincronizar** o status (traz também os modelos criados no WhatsApp Manager). Rejeitados mostram o motivo e podem ser corrigidos.
   - Na conversa de WhatsApp com a janela de 24 h fechada, o painel avisa e bloqueia o texto comum; o supervisor clica em **📋 Modelo** (também funciona em conversa finalizada, abrindo uma nova). Em **Enviar para um número** dá para chamar um cliente novo. Quando o cliente responde, a conversa segue normalmente.
   - Precisa do **ID da conta do WhatsApp Business (WABA)** de cada número em **Conexões → Editar** (WhatsApp Manager → Configurações da conta) e de um token com as permissões `whatsapp_business_management` e `whatsapp_business_messaging`.
+- **Cadastro na abordagem e funil de contratos (Pacto)**
+  - Depois que o cliente escolhe o setor, o robô pede o **e-mail** (e o **telefone**, para quem vem do Facebook/Instagram) e só então manda para a fila. Respostas inválidas são pedidas de novo; na 3ª o cliente segue sem o dado, para não travar. Quem já tem e-mail não é perguntado de novo. As mensagens ficam em Automações.
+  - **Visão geral → Funil de contratos** (supervisor e administrador): contatos do período → com e-mail → encontrados no Pacto → **fecharam contrato**, e o lado dos que **não fecharam** (no Pacto sem compra, e-mail não encontrado, aguardando conferência). A lista mostra quando o cliente entrou em contato, quando fechou a compra, o plano e quantos dias levou. "Fechou" = venda de plano no Pacto na data do primeiro contato ou depois, ligada pelo e-mail (matrícula ou nome do aluno no Pacto).
+  - A conferência roda **1 vez por dia** numa tarefa agendada do Claude com o conector do Pacto (ACM - RJ, unidades Lapa e Ilha): ela busca os pendentes em `GET /api/integracao/pacto/pendentes`, procura os e-mails na lista de alunos ativos, junta as vendas de planos e devolve em `POST /api/integracao/pacto`. As duas rotas exigem `Authorization: Bearer <PACTO_SYNC_TOKEN>`.
+  - Limite: o e-mail é procurado entre os **alunos ativos** do Pacto; ex-aluno inativo aparece como "não encontrado".
 - **📱 WhatsApp do celular (coexistência)** — em **Conexões → 📱 Conectar WhatsApp do celular** (só administrador): o número continua no app WhatsApp Business do celular e passa a chegar também no painel.
   - Antes: no celular, atualize o WhatsApp Business (2.24.17 ou mais nova) e faça backup das conversas.
   - A janela da Meta (cadastro incorporado, `featureType: "whatsapp_business_app_onboarding"`) pede para **conectar a conta existente do app**, mostra um código/QR para confirmar no celular e pergunta se compartilha o histórico. Aparelhos conectados (WhatsApp Web) caem e precisam ser religados.
@@ -70,6 +75,7 @@ Roda em **Node.js + PostgreSQL**, hospedado no **Railway** e com o código no **
 | `META_APP_ID` | p/ coexistência | ID do app da Meta (provedor de tecnologia / parceiro) usado no cadastro do WhatsApp do celular |
 | `META_ES_CONFIG_ID` | p/ coexistência | ID da configuração do cadastro incorporado (Login do Facebook para Empresas → Configurações) |
 | `WHATSAPP_APP_ID` | se o WhatsApp estiver em outro app | Usado no lugar de `META_APP_ID`, junto com `WHATSAPP_APP_SECRET` |
+| `PACTO_SYNC_TOKEN` | p/ funil de contratos | Senha (16+ caracteres) da conferência diária no Pacto; a mesma fica salva como credencial do ambiente da tarefa agendada |
 | `PUBLIC_URL` | não | Endereço público (se não definido, usa o domínio do Railway) |
 
 Sem os tokens da Meta o painel funciona normalmente. As respostas para WhatsApp, Facebook e Instagram ficam só registradas no painel até os tokens serem configurados.

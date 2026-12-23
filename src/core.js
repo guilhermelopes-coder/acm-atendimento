@@ -4,7 +4,10 @@ const { q, um, varios } = require('./db');
 const horarios = require('./horarios');
 const { enviarParaCanal } = require('./canais');
 
-const STATUS_ABERTOS = ['menu_unidade', 'menu_departamento', 'fila', 'em_atendimento', 'aguardando_avaliacao'];
+const STATUS_ABERTOS = ['menu_unidade', 'menu_departamento', 'cadastro_email', 'cadastro_telefone', 'fila', 'em_atendimento', 'aguardando_avaliacao'];
+// Cadastro na abordagem: e-mail (conferido depois no Pacto) e telefone (quem vem do Facebook/Instagram).
+const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const TENTATIVAS_CADASTRO = 3;
 
 const PADRAO = {
   unidades: ['Lapa', 'Ilha'],
@@ -20,6 +23,10 @@ const PADRAO = {
   distribuicaoAutomatica: true,
   alertaEsperaMin: 30,
   boasVindasUnidade: 'Olá! 👋 Bem-vindo(a) à ACM {unidade}.',
+  pedirEmail: 'Para darmos sequência, informe o seu e-mail:',
+  emailInvalido: 'Esse e-mail não parece válido. Digite novamente, por exemplo: nome@gmail.com',
+  pedirTelefone: 'Agora informe o seu telefone com DDD (ex.: 21 99999-0000):',
+  telefoneInvalido: 'Não consegui entender o telefone. Digite com DDD, por exemplo: 21 99999-0000',
   horarios: horarios.PADRAO
 };
 
@@ -186,11 +193,32 @@ async function receberMensagem({ canal, externoId, nome, texto, anexo, conexao }
     const deps = await listarDepartamentos(true, c.unidade);
     const dep = deps[n - 1];
     if (!dep) return responder(c, cfg.opcaoInvalida + '\n\n' + menu(deps.map(d => d.nome)), 'Robô');
-    await q(`UPDATE conversas SET departamento = $2, status = 'fila', fila_desde = now() WHERE id = $1`, [c._id, dep.chave]);
+    await q(`UPDATE conversas SET departamento = $2 WHERE id = $1`, [c._id, dep.chave]);
     await log(c._id, 'Cliente escolheu ' + c.unidade + ' / ' + dep.nome + '.');
-    await responder(c, cfg.fila, 'Robô');
-    if (cfg.distribuicaoAutomatica) await distribuir(await conversaPorId(c._id), cfg);
-    return c;
+    return proximoCadastro(await conversaPorId(c._id), cfg);
+  }
+
+  if (c.status === 'cadastro_email') {
+    const email = String(texto || '').trim().toLowerCase().replace(/^mailto:/, '');
+    if (EMAIL_OK.test(email) && email.length <= 120) {
+      await q('UPDATE clientes SET email = $2 WHERE id = $1', [c.clienteId, email]);
+      await q('UPDATE conversas SET tentativas_cadastro = 0 WHERE id = $1', [c._id]);
+      await log(c._id, 'Cliente informou o e-mail ' + email + '.');
+      return proximoCadastro(c, cfg);
+    }
+    return tentarDeNovo(c, cfg, cfg.emailInvalido, 'e-mail');
+  }
+
+  if (c.status === 'cadastro_telefone') {
+    let tel = String(texto || '').replace(/\D/g, '');
+    if (tel.length === 10 || tel.length === 11) tel = '55' + tel;
+    if (tel.length >= 12 && tel.length <= 13) {
+      await q('UPDATE clientes SET telefone = $2 WHERE id = $1', [c.clienteId, tel]);
+      await q('UPDATE conversas SET tentativas_cadastro = 0 WHERE id = $1', [c._id]);
+      await log(c._id, 'Cliente informou o telefone ' + tel + '.');
+      return proximoCadastro(c, cfg);
+    }
+    return tentarDeNovo(c, cfg, cfg.telefoneInvalido, 'telefone');
   }
 
   if (c.status === 'aguardando_avaliacao') {
@@ -205,6 +233,34 @@ async function receberMensagem({ canal, externoId, nome, texto, anexo, conexao }
     return receberMensagem({ canal, externoId, nome, texto, anexo, conexao });
   }
   return c; // fila / em_atendimento: apenas registra
+}
+
+// Depois do setor: pede o que falta no cadastro (e-mail; telefone se não veio pelo WhatsApp) e só então vai para a fila.
+async function proximoCadastro(c, cfg) {
+  const cli = await um('SELECT email, telefone FROM clientes WHERE id = $1', [c.clienteId]);
+  if (cli && !EMAIL_OK.test(cli.email || '') && !(await jaDesistiu(c, 'e-mail'))) {
+    await q(`UPDATE conversas SET status = 'cadastro_email', tentativas_cadastro = 0 WHERE id = $1`, [c._id]);
+    return responder(c, cfg.pedirEmail, 'Robô');
+  }
+  const semTelefone = c.canal !== 'whatsapp' && cli && String(cli.telefone || '').replace(/\D/g, '').length < 12;
+  if (semTelefone && !(await jaDesistiu(c, 'telefone'))) {
+    await q(`UPDATE conversas SET status = 'cadastro_telefone', tentativas_cadastro = 0 WHERE id = $1`, [c._id]);
+    return responder(c, cfg.pedirTelefone, 'Robô');
+  }
+  await q(`UPDATE conversas SET status = 'fila', fila_desde = now(), tentativas_cadastro = 0 WHERE id = $1`, [c._id]);
+  await responder(c, cfg.fila, 'Robô');
+  if (cfg.distribuicaoAutomatica) await distribuir(await conversaPorId(c._id), cfg);
+  return c;
+}
+// Resposta inválida: pede de novo; na 3ª tentativa segue sem o dado, para não travar o cliente.
+async function tentarDeNovo(c, cfg, mensagem, campo) {
+  const r = await um('UPDATE conversas SET tentativas_cadastro = tentativas_cadastro + 1 WHERE id = $1 RETURNING tentativas_cadastro AS n', [c._id]);
+  if (r.n < TENTATIVAS_CADASTRO) return responder(c, mensagem, 'Robô');
+  await log(c._id, '⚠️ Cliente não informou um ' + campo + ' válido; seguiu sem ele.');
+  return proximoCadastro(c, cfg);
+}
+async function jaDesistiu(c, campo) {
+  return !!(await um(`SELECT 1 FROM mensagens WHERE conversa_id = $1 AND direcao = 'sistema' AND texto LIKE $2`, [c._id, '%não informou um ' + campo + '%']));
 }
 
 // ---------- Distribuição ----------
@@ -357,6 +413,6 @@ async function alertasEspera(unidadesPermitidas) {
 }
 
 module.exports = {
-  STATUS_ABERTOS, COL_CONVERSA, COL_MENSAGEM, COL_ATENDENTE, lerConfig, salvarConfig, listarDepartamentos,
+  STATUS_ABERTOS, EMAIL_OK, COL_CONVERSA, COL_MENSAGEM, COL_ATENDENTE, lerConfig, salvarConfig, listarDepartamentos,
   conversaPorId, registrarMensagem, responder, receberMensagem, distribuir, atribuir, transferir, finalizar, relatorio, alertasEspera
 };
